@@ -37,6 +37,11 @@ class InMemoryStore : MemoryStore {
 
     override fun get(id: String): Statement? = items[id]
 
+    fun all(): List<Statement> = items.values.toList()
+
+    /** Reloads a previously saved statement exactly, status included. Only for persistence. */
+    fun restore(statement: Statement) { items[statement.id] = statement }
+
     override fun recall(subject: String, predicate: String): List<Statement> =
         items.values.filter {
             it.subject == subject && it.predicate == predicate && it.status == Status.ACTIVE

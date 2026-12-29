@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     api(project(":core:types"))
     api(project(":core:model"))
     api(project(":core:memory"))

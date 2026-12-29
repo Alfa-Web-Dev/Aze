@@ -1,6 +1,8 @@
 package dev.aze.model
 
 import dev.aze.types.Sensitivity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 data class Prompt(val system: String, val user: String, val sensitivity: Sensitivity)
 
@@ -9,6 +11,9 @@ interface ModelGateway {
     val id: String
     val onDevice: Boolean
     suspend fun generate(prompt: Prompt): String
+
+    /** The reply in pieces as it is produced. Engines that can stream override this. */
+    fun stream(prompt: Prompt): Flow<String> = flow { emit(generate(prompt)) }
 }
 
 /** Returns scripted replies so the cognitive core can be tested without a real model. */

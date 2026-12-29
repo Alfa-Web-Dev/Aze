@@ -13,7 +13,10 @@ val allowedDependencies = mapOf(
     ":core:cognition" to setOf(":core:types", ":core:model", ":core:memory"),
     ":core:learning" to setOf(":core:types", ":core:model", ":core:memory", ":eval"),
     ":eval" to setOf(":core:types", ":core:memory", ":core:policy", ":core:cognition"),
-    ":android:app" to setOf(":core:types", ":core:cognition", ":core:tools", ":core:learning", ":core:policy"),
+    ":android:app" to setOf(
+        ":core:types", ":core:model", ":core:memory", ":core:cognition",
+        ":core:tools", ":core:learning", ":core:policy",
+    ),
 )
 
 val checkModuleRules = tasks.register("checkModuleRules") {

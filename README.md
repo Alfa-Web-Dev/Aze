@@ -2,7 +2,17 @@
 
 A personal AI assistant for Android with its own brain-inspired cognitive architecture, built on top of an existing pretrained model.
 
-**Status:** Phase 0 (foundations). Personal use only; not published on Google Play.
+**Status:** early Phase 1 and part of Phase 2: on-device chat with persistent memory. Personal use only; not published on Google Play. Not yet tried on a phone.
+
+## Use it
+
+1. Download `aze-debug-apk` from the latest [Actions run](https://github.com/Alfa-Web-Dev/Aze/actions) and install it (64-bit phone, Android 12 or newer).
+2. In your browser, download `gemma-4-E2B-it.litertlm` (about 2.6 GB) from [litert-community](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main). You need room for two copies until you delete the download.
+3. In Aze, tap **Model** and import the file.
+
+Tell it things ("My name is …", "mujhe chai pasand hai", "remember that …"). Say "forget my city" or use **Memory** to remove them.
+
+**Before installing a newer build:** debug builds are signed with a different key each time, so you must uninstall first, which erases memory and the model. Use **Backup → Export** beforehand and keep the model download.
 
 ## Build and test
 
