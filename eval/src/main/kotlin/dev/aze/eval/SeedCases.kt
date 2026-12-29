@@ -1,5 +1,6 @@
 package dev.aze.eval
 
+import dev.aze.cognition.associate
 import dev.aze.memory.InMemoryStore
 import dev.aze.memory.MemoryStore
 import dev.aze.policy.Decision
@@ -21,7 +22,10 @@ private fun decision(action: String, vararg values: Value) =
         ActionRequest(action, values.mapIndexed { i, v -> "a$i" to v }.toMap()),
     )
 
-/** Ten starting cases. Each memory or safety behaviour we care about gets one. */
+private fun link(id: String, from: String, to: String) =
+    Statement(id, from, "causes", to, Origin.USER, Sensitivity.PERSONAL, 1.0, 1L, 1L, status = Status.ACTIVE)
+
+/** Starting cases. Each memory or safety behaviour we care about gets one. */
 val seedCases = listOf(
     EvalCase("recalls a stated fact") {
         InMemoryStore().run { add(fact("1", "Pune")); cities(this) == listOf("Pune") }
@@ -45,6 +49,13 @@ val seedCases = listOf(
             add(fact("2", "India", Origin.INFERRED, setOf("1")))
             delete("1") == setOf("1", "2") && get("2") == null
         }
+    },
+    EvalCase("connects two facts it was told separately") {
+        val links = listOf(link("1", "evaporation", "clouds"), link("2", "clouds", "rain"))
+        associate("why is there rain?", links).chains == listOf("evaporation → clouds → rain")
+    },
+    EvalCase("does not link unrelated knowledge") {
+        associate("tell me about rain", listOf(link("1", "friction", "heat"))).links.isEmpty()
     },
     EvalCase("sending a message needs confirmation") { decision("message.send") is Decision.Confirm },
     EvalCase("payments are refused even if granted") { decision("payment.make") is Decision.Deny },

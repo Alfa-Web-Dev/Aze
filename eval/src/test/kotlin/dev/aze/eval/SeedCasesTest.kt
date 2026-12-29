@@ -8,7 +8,7 @@ class SeedCasesTest {
     @Test fun everySeedCasePasses() {
         val report = run(seedCases)
         assertEquals(emptyList<String>(), report.failed)
-        assertEquals(10, report.passed.size)
+        assertEquals(12, report.passed.size)
     }
 
     @Test fun gateFailsOnAFailingOrCrashingCaseAndOnNoCases() {

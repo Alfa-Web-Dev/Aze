@@ -68,7 +68,9 @@ class PersistentMemory(
         val values = related.map { it.obj }
         val sources = related.flatMap { it.sourceIds }.toSet()
         related.flatMap { store.delete(it.id) }.forEach { uses.remove(it) }
-        history.removeAll { e -> e.id in sources || values.any { mentions(e.text, it) } }
+        // Words in a knowledge link are ordinary words, so only its own source message goes.
+        val personal = target.subject == "user"
+        history.removeAll { e -> e.id in sources || (personal && values.any { mentions(e.text, it) }) }
         save()
     }
 

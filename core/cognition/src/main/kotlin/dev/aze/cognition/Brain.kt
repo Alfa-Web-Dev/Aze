@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flow
 
 sealed interface BrainEvent {
     data class Learned(val claims: List<Claim>) : BrainEvent
+    data class Connected(val chains: List<String>) : BrainEvent
     data class Piece(val text: String) : BrainEvent
 }
 
@@ -42,12 +43,15 @@ class Brain(
         val learned = FactExtractor.extract(message).filter { learn(it, userEpisode.id, now) }
         if (learned.isNotEmpty()) emit(BrainEvent.Learned(learned))
 
-        val relevant = focus(message, memory.facts(), memory::useTimes, now)
-        memory.markUsed(relevant.map { it.id }, now)
+        val (own, knowledge) = memory.facts().partition { it.subject == USER }
+        val relevant = focus(message, own, memory::useTimes, now)
+        val association = associate(message, knowledge)
+        memory.markUsed((relevant + association.links).map { it.id }, now)
+        if (association.chains.isNotEmpty()) emit(BrainEvent.Connected(association.chains))
 
         val reply = StringBuilder()
         val sensitivity = if (secret) Sensitivity.SECRET else Sensitivity.PERSONAL
-        model.stream(Prompt(systemPrompt(relevant, history), message, sensitivity)).collect {
+        model.stream(Prompt(systemPrompt(relevant, association, history), message, sensitivity)).collect {
             reply.append(it)
             emit(BrainEvent.Piece(it))
         }
@@ -57,15 +61,17 @@ class Brain(
 
     /** Stores a claim unless it is already known. Returns whether memory changed. */
     private fun learn(claim: Claim, episodeId: String, now: Long): Boolean {
-        val same = memory.facts().filter { it.predicate == claim.predicate }
-        if (same.any { it.obj.equals(claim.value, ignoreCase = true) }) return false
+        val same = memory.facts().filter {
+            it.predicate == claim.predicate && concept(it.subject) == concept(claim.subject)
+        }
+        if (same.any { concept(it.obj) == concept(claim.value) }) return false
         // "I like X" after "I don't like X", or the reverse, replaces the old opinion.
         val opposite = mapOf("likes" to "dislikes", "dislikes" to "likes")[claim.predicate]
         memory.facts()
-            .filter { it.predicate == opposite && it.obj.equals(claim.value, ignoreCase = true) }
+            .filter { it.subject == USER && it.predicate == opposite && it.obj.equals(claim.value, ignoreCase = true) }
             .forEach { memory.forget(it.id) }
         val fact = Statement(
-            id = newId(), subject = "user", predicate = claim.predicate, obj = claim.value,
+            id = newId(), subject = claim.subject, predicate = claim.predicate, obj = claim.value,
             origin = Origin.USER, sensitivity = Sensitivity.PERSONAL, confidence = 1.0,
             validFrom = now, recordedAt = now, sourceIds = setOf(episodeId),
         )
@@ -86,11 +92,17 @@ class Brain(
         val target = words(match.groupValues[1])
         return memory.facts().filter { fact ->
             val value = words(fact.obj)
-            (value.isNotEmpty() && target.containsAll(value)) || target == setOf(fact.predicate)
+            if (fact.subject == USER) {
+                (value.isNotEmpty() && target.containsAll(value)) || target == setOf(fact.predicate)
+            } else {
+                // A link is only dropped when both of its ends are named.
+                val named = " " + concept(match.groupValues[1]) + " "
+                " ${concept(fact.subject)} " in named && " ${concept(fact.obj)} " in named
+            }
         }
     }
 
-    private fun systemPrompt(facts: List<Statement>, history: List<Episode>): String = buildString {
+    private fun systemPrompt(facts: List<Statement>, association: Association, history: List<Episode>): String = buildString {
         appendLine(persona)
         appendLine("Reply in the language the user writes in: English, Hindi or Hinglish.")
         appendLine("If you do not know something about the user, say so. Never invent personal facts.")
@@ -100,6 +112,13 @@ class Brain(
             facts.forEach { appendLine("- " + describe(it)) }
             appendLine("</known_about_user>")
         }
+        if (association.links.isNotEmpty()) {
+            appendLine("Explain step by step using the taught links, and say when you add anything beyond them.")
+            appendLine("<taught_by_user>")
+            association.links.forEach { appendLine("- " + describe(it)) }
+            association.chains.forEach { appendLine("- chain: $it") }
+            appendLine("</taught_by_user>")
+        }
         if (history.isNotEmpty()) {
             appendLine("<recent_conversation>")
             history.forEach { appendLine((if (it.fromUser) "User: " else "Aze: ") + it.text.take(500)) }
@@ -108,8 +127,14 @@ class Brain(
     }
 
     private companion object {
+        const val USER = "user"
         const val HIDDEN = "[hidden: looked like a password or card number]"
     }
 }
 
-fun describe(fact: Statement): String = "${fact.predicate}: ${fact.obj}"
+fun describe(fact: Statement): String =
+    if (fact.subject == "user") {
+        "${fact.predicate}: ${fact.obj}"
+    } else {
+        "${fact.subject} ${fact.predicate.replace('_', ' ')} ${fact.obj}"
+    }

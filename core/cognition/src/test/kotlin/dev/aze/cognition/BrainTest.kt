@@ -92,6 +92,52 @@ class BrainTest {
         assertEquals(before, memory.export())
     }
 
+    private fun teachRain() {
+        say("learn that evaporation causes water vapour")
+        say("learn that water vapour causes clouds")
+        say("yaad rakho ki clouds se rain hota hai")
+        say("learn that evaporation requires heat")
+        say("learn that a mango is a fruit")
+    }
+
+    @Test fun connectsSeparatelyTaughtLinksIntoAChain() {
+        teachRain()
+        val events = say("how does rain happen?")
+        val chains = events.filterIsInstance<BrainEvent.Connected>().single().chains
+        assertEquals(listOf("heat → evaporation → water vapour → clouds → rain"), chains)
+        assertTrue("evaporation causes water vapour" in lastSystem)
+        assertFalse("mango" in lastSystem.substringBefore("<recent_conversation>"))
+    }
+
+    @Test fun casualTalkTeachesNothing() {
+        say("smoking causes cancer")
+        say("he needs a break")
+        say("this is a great day")
+        assertTrue(known().isEmpty())
+    }
+
+    @Test fun teachingAPersonalFactStaysPersonal() {
+        say("remember that I live in Pune")
+        say("remember that I need a holiday")
+        assertEquals(setOf("city=Pune", "note=I need a holiday"), known())
+    }
+
+    @Test fun loopsInKnowledgeDoNotHang() {
+        say("learn that stress causes poor sleep")
+        say("learn that poor sleep causes stress")
+        say("why do I feel stress?")
+        assertTrue("stress causes poor sleep" in lastSystem)
+    }
+
+    @Test fun forgettingOneLinkKeepsTheOthers() {
+        teachRain()
+        say("forget that clouds cause rain")
+        assertEquals(4, memory.facts().size)
+        assertTrue(memory.export().contains("water vapour"))
+        say("how does rain happen?")
+        assertFalse("clouds causes rain" in lastSystem)
+    }
+
     @Test fun backupKeepsTabsAndNewlines() {
         say("line one\twith tab\nline two \\ slash")
         val backup = memory.export()

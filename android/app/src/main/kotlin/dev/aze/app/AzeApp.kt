@@ -160,7 +160,12 @@ class AzeApp : Application() {
                 Brain(store, engine).respond(message).collect { event ->
                     when (event) {
                         is BrainEvent.Learned ->
-                            notes = "Remembered " + event.claims.joinToString { "${it.predicate}: ${it.value}" }
+                            notes += "Remembered " + event.claims.joinToString {
+                                val who = if (it.subject == "user") "" else "${it.subject} "
+                                "$who${it.predicate.replace('_', ' ')}: ${it.value}"
+                            }
+                        is BrainEvent.Connected ->
+                            notes += "\nConnected: " + event.chains.joinToString("; ")
                         is BrainEvent.Piece -> {
                             if (first == 0L) first = System.currentTimeMillis()
                             pieces++
