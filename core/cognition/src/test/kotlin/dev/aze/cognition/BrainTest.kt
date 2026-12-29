@@ -138,6 +138,21 @@ class BrainTest {
         assertFalse("clouds causes rain" in lastSystem)
     }
 
+    @Test fun chatsKeepSeparateHistoryButShareFacts() = runBlocking {
+        brain.respond("I like tea", "a").toList()
+        brain.respond("tell me a joke", "b").toList()
+        assertFalse("User: I like tea" in lastSystem)
+        assertTrue("likes: tea" in lastSystem)
+        memory.deleteChat("a")
+        assertTrue(memory.episodes().all { it.chatId == "b" })
+        assertEquals(setOf("likes=tea"), known())
+    }
+
+    @Test fun backupsFromBeforeChatsStillLoad() {
+        memory.import("AZE1\nE\t1\ttrue\thello\t5")
+        assertEquals("default", memory.episodes().single().chatId)
+    }
+
     @Test fun backupKeepsTabsAndNewlines() {
         say("line one\twith tab\nline two \\ slash")
         val backup = memory.export()

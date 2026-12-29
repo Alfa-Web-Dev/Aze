@@ -8,11 +8,13 @@ A personal AI assistant for Android with its own brain-inspired cognitive archit
 
 1. Download `aze-debug-apk` from the latest [Actions run](https://github.com/Alfa-Web-Dev/Aze/actions) and install it (64-bit phone, Android 12 or newer).
 2. In your browser, download `gemma-4-E2B-it.litertlm` (about 2.6 GB) from [litert-community](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main). You need room for two copies until you delete the download.
-3. In Aze, tap **Model** and import the file.
+3. In Aze, open the menu, then **Settings → Import model file**.
 
-Tell it things ("My name is …", "mujhe chai pasand hai", "remember that …"). Teach it how things connect ("learn that clouds cause rain"), then ask "how does rain happen?". Say "forget my city" or use **Memory** to remove them.
+Phone commands work even without a model: "open YouTube", "torch on karo", "set timer for 5 minutes", "subah 6 baje ka alarm lagao", "call 98…", "whatsapp 98… saying …", "youtube pe … search karo", "navigate to …". Calls and messages are only prepared; you press Call or Send.
 
-**Before installing a newer build:** debug builds are signed with a different key each time, so you must uninstall first, which erases memory and the model. Use **Backup → Export** beforehand and keep the model download.
+Tell it things ("My name is …", "mujhe chai pasand hai", "remember that …"). Teach it how things connect ("learn that clouds cause rain"), then ask "how does rain happen?". Say "forget my city" or use **Settings → Memory** to remove them.
+
+**Before installing a newer build:** debug builds are signed with a different key each time, so you must uninstall first, which erases memory and the model. Use **Settings → Export backup** beforehand and keep the model download.
 
 ## Build and test
 

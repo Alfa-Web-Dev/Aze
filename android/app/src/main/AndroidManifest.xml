@@ -4,10 +4,23 @@
 
     <!-- Aze has no network access. This also removes it if a library asks for it. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- Lets "open <app>" find the apps that have a launcher icon. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".AzeApp"
         android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
         android:label="Aze"
         android:theme="@style/AzeTheme">
         <activity
@@ -19,6 +32,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
 
         <!-- Needed for the GPU backend. -->
         <uses-native-library android:name="libvndksupport.so" android:required="false" />

@@ -25,7 +25,7 @@ class Brain(
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
-    fun respond(message: String): Flow<BrainEvent> = flow {
+    fun respond(message: String, chatId: String = "default"): Flow<BrainEvent> = flow {
         val now = clock()
         val secret = FactExtractor.looksSecret(message)
 
@@ -36,8 +36,8 @@ class Brain(
             return@flow
         }
 
-        val history = memory.episodes().takeLast(6)
-        val userEpisode = Episode(newId(), true, if (secret) HIDDEN else message, now)
+        val history = memory.episodes().filter { it.chatId == chatId }.takeLast(6)
+        val userEpisode = Episode(newId(), true, if (secret) HIDDEN else message, now, chatId)
         memory.record(userEpisode)
 
         val learned = FactExtractor.extract(message).filter { learn(it, userEpisode.id, now) }
@@ -56,7 +56,7 @@ class Brain(
             emit(BrainEvent.Piece(it))
         }
         // A reply to a secret may repeat it, so it is not kept either.
-        memory.record(Episode(newId(), false, if (secret) HIDDEN else reply.toString(), clock()))
+        memory.record(Episode(newId(), false, if (secret) HIDDEN else reply.toString(), clock(), chatId))
     }
 
     /** Stores a claim unless it is already known. Returns whether memory changed. */

@@ -64,12 +64,20 @@ class PolicyEngine(
         val TIERS = mapOf(
             "web.search" to RiskTier.READ_PUBLIC,
             "web.read" to RiskTier.READ_PUBLIC,
+            "maps.search" to RiskTier.READ_PUBLIC,
             "calendar.read" to RiskTier.READ_PERSONAL,
             "contacts.read" to RiskTier.READ_PERSONAL,
             "screen.read" to RiskTier.READ_PERSONAL,
             "files.read" to RiskTier.READ_PERSONAL,
             "reminder.create" to RiskTier.REVERSIBLE,
             "draft.create" to RiskTier.REVERSIBLE,
+            // These open a screen or make a change the user can undo at once.
+            "app.open" to RiskTier.REVERSIBLE,
+            "settings.open" to RiskTier.REVERSIBLE,
+            "dialer.open" to RiskTier.REVERSIBLE,
+            "alarm.set" to RiskTier.REVERSIBLE,
+            "timer.set" to RiskTier.REVERSIBLE,
+            "torch.set" to RiskTier.REVERSIBLE,
             "ui.tap" to RiskTier.SENSITIVE,
             "ui.type" to RiskTier.SENSITIVE,
             "message.send" to RiskTier.SENSITIVE,
@@ -82,6 +90,6 @@ class PolicyEngine(
             "security.change" to RiskTier.FORBIDDEN,
             "permission.grant" to RiskTier.FORBIDDEN,
         )
-        val OUTBOUND = setOf("web.search", "web.read", "message.send", "content.share")
+        val OUTBOUND = setOf("web.search", "web.read", "maps.search", "message.send", "content.share")
     }
 }

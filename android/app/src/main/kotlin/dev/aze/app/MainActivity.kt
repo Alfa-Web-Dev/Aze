@@ -2,79 +2,209 @@ package dev.aze.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowInsets
-import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** A plain chat screen. All state lives in [AzeApp]. */
+/** The chat screen with a slide-out list of chats. All state lives in [AzeApp]. */
 class MainActivity : Activity() {
     private val app get() = application as AzeApp
     private var scope: CoroutineScope? = null
 
-    private lateinit var chat: TextView
-    private lateinit var status: TextView
+    private lateinit var messages: LinearLayout
     private lateinit var scroll: ScrollView
+    private lateinit var empty: View
+    private lateinit var status: TextView
     private lateinit var input: EditText
-    private lateinit var send: Button
+    private lateinit var send: ImageButton
+    private lateinit var drawer: View
+    private lateinit var chatList: LinearLayout
+    private var shown: List<Line> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        chat = TextView(this).apply { textSize = 17f; setTextIsSelectable(true) }
-        status = TextView(this).apply { textSize = 13f }
-        scroll = ScrollView(this).apply { addView(chat) }
-        input = EditText(this).apply { id = View.generateViewId(); hint = "Message Aze"; maxLines = 5 }
-        send = button("Send") {
-            val text = input.text.toString().trim()
-            if (text.isNotEmpty() && app.state.value.run { !busy } && app.hasModel) {
-                input.text.clear()
-                app.send(text)
-            }
+
+        val top = row().apply {
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            addView(iconButton(R.drawable.ic_menu, "Chats") { showDrawer() }, square(48))
+            addView(label("Aze", 19f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(iconButton(R.drawable.ic_new, "New chat") { app.newChat() }, square(48))
         }
 
-        val menu = row(button("Model") { modelMenu() }, button("Memory") { memoryMenu() }, button("Backup") { backupMenu() })
-        val entry = row().apply {
-            addView(input, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(send)
+        messages = column().apply { setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        scroll = ScrollView(this).apply { addView(messages) }
+        empty = emptyState()
+        val middle = FrameLayout(this).apply {
+            addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(empty, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
         }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(menu)
+
+        status = label("", 12f, R.color.subtext).apply { setPadding(dp(20), 0, dp(20), dp(4)) }
+
+        input = EditText(this).apply {
+            id = View.generateViewId()
+            hint = "Message Aze"
+            maxLines = 5
+            textSize = 16f
+            background = null
+            setTextColor(color(R.color.text))
+            setHintTextColor(color(R.color.subtext))
+        }
+        send = iconButton(R.drawable.ic_send, "Send", R.color.on_button) { submit() }
+        send.background = rounded(R.color.button, 20)
+        val pill = row().apply {
+            background = rounded(R.color.bubble, 26)
+            setPadding(dp(16), dp(4), dp(6), dp(4))
+            addView(input, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(iconButton(R.drawable.ic_mic, "Voice input") { listen() }, square(44))
+            addView(send, square(40))
+        }
+
+        val page = column().apply {
+            addView(top)
+            addView(middle, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(status)
-            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(entry)
-            setOnApplyWindowInsetsListener { view, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                val pad = (12 * resources.displayMetrics.density).toInt()
-                view.setPadding(bars.left + pad, bars.top, bars.right + pad, bars.bottom)
-                insets
-            }
+            addView(pill, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(dp(12), 0, dp(12), dp(8)) })
+            padForSystemBars()
+        }
+
+        drawer = buildDrawer()
+        val root = FrameLayout(this).apply {
+            addView(page, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(drawer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         setContentView(root)
+    }
+
+    private fun emptyState(): View = column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(32), 0, dp(32), 0)
+        addView(label("Main aapki kya madad karun?", 22f).apply { gravity = Gravity.CENTER })
+        listOf(
+            "Open YouTube",
+            "Set timer for 5 minutes",
+            "learn that clouds cause rain",
+            "mera naam ",
+        ).forEach { suggestion ->
+            val chip = label(suggestion.trim() + if (suggestion.endsWith(" ")) " …" else "", 14f, R.color.subtext).apply {
+                gravity = Gravity.CENTER
+                background = rounded(R.color.surface, 18)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                setOnClickListener {
+                    input.setText(suggestion)
+                    input.setSelection(suggestion.length)
+                }
+            }
+            addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10) })
+        }
+    }
+
+    private fun buildDrawer(): View {
+        chatList = column()
+        val panel = column().apply {
+            setBackgroundColor(color(R.color.surface))
+            isClickable = true
+            addView(drawerItem("+  New chat") { app.newChat(); hideDrawer() })
+            addView(ScrollView(context).apply { addView(chatList) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(drawerItem("Settings") {
+                hideDrawer()
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            })
+            padForSystemBars()
+        }
+        return FrameLayout(this).apply {
+            setBackgroundColor(color(R.color.scrim))
+            setOnClickListener { hideDrawer() }
+            addView(panel, FrameLayout.LayoutParams(dp(290), MATCH_PARENT))
+            visibility = View.GONE
+        }
+    }
+
+    private fun drawerItem(text: String, onClick: () -> Unit) = label(text, 15f).apply {
+        setPadding(dp(20), dp(14), dp(20), dp(14))
+        maxLines = 1
+        setOnClickListener { onClick() }
+    }
+
+    private fun showDrawer() {
+        chatList.removeAllViews()
+        app.chats().forEach { (id, title) ->
+            val item = drawerItem(title) { app.openChat(id); hideDrawer() }
+            if (id == app.state.value.chatId) item.background = rounded(R.color.bubble, 10)
+            item.setOnLongClickListener {
+                AlertDialog.Builder(this)
+                    .setMessage("Delete this chat? Facts Aze learned stay in Settings > Memory.")
+                    .setPositiveButton("Delete") { _, _ -> app.deleteChat(id); showDrawer() }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+                true
+            }
+            chatList.addView(item)
+        }
+        drawer.visibility = View.VISIBLE
+    }
+
+    private fun hideDrawer() {
+        drawer.visibility = View.GONE
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (drawer.visibility == View.VISIBLE) hideDrawer() else super.onBackPressed()
+    }
+
+    private fun submit() {
+        val text = input.text.toString().trim()
+        if (text.isEmpty() || app.state.value.busy || app.memory == null) return
+        input.text.clear()
+        app.send(text)
+    }
+
+    /** Uses the phone's own speech dialog, so Aze needs no microphone permission. */
+    private fun listen() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        try {
+            startActivityForResult(intent, VOICE)
+        } catch (e: ActivityNotFoundException) {
+            status.text = "Is phone par voice input available nahi hai."
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != VOICE || resultCode != RESULT_OK) return
+        val said = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
+        // Shown for review, not sent: a misheard command should not act on its own.
+        input.setText(said)
+        input.setSelection(said.length)
     }
 
     override fun onStart() {
         super.onStart()
         scope = MainScope().also { s ->
-            s.launch(Dispatchers.Main) {
+            s.launch {
                 app.state.collect { ui ->
-                    chat.text = ui.lines.joinToString("\n\n") { "${it.speaker}: ${it.text}" }
+                    render(ui.lines)
                     status.text = ui.status
+                    status.visibility = if (ui.status.isEmpty()) View.GONE else View.VISIBLE
                     send.isEnabled = !ui.busy
-                    scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+                    send.alpha = if (ui.busy) 0.4f else 1f
                 }
             }
         }
@@ -85,127 +215,50 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
-    private fun button(label: String, action: () -> Unit) =
-        Button(this).apply { text = label; setOnClickListener { action() } }
+    /** Updates only what changed, so a streaming reply does not rebuild the whole chat. */
+    private fun render(lines: List<Line>) {
+        empty.visibility = if (lines.isEmpty()) View.VISIBLE else View.GONE
+        if (lines == shown) return
+        var keep = 0
+        while (keep < shown.size && keep < lines.size && shown[keep].fromUser == lines[keep].fromUser) {
+            val view = (messages.getChildAt(keep) as LinearLayout).getChildAt(0) as TextView
+            if (shown[keep].text != lines[keep].text) view.text = lines[keep].text
+            keep++
+        }
+        messages.removeViews(keep, messages.childCount - keep)
+        lines.drop(keep).forEach { messages.addView(bubble(it)) }
+        shown = lines
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
 
-    private fun row(vararg views: View) = LinearLayout(this).apply {
+    private fun bubble(line: Line): View {
+        val text = label(line.text, 16f).apply {
+            setTextIsSelectable(true)
+            setLineSpacing(0f, 1.15f)
+            if (line.fromUser) {
+                background = rounded(R.color.bubble, 20)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                maxWidth = resources.displayMetrics.widthPixels * 4 / 5
+            }
+        }
+        return row().apply {
+            gravity = if (line.fromUser) Gravity.END else Gravity.START
+            setPadding(0, dp(8), 0, dp(8))
+            addView(text, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+    }
+
+    private fun row() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        views.forEach { addView(it) }
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
     }
 
-    private fun modelMenu() {
-        if (app.state.value.busy) return
-        AlertDialog.Builder(this)
-            .setTitle("Model")
-            .setItems(
-                arrayOf(
-                    "Import a .litertlm file",
-                    if (app.useGpu) "Switch to CPU" else "Try the GPU (faster; can crash on some phones)",
-                    "Which model should I use?",
-                ),
-            ) { _, choice ->
-                when (choice) {
-                    0 -> pick(PICK_MODEL)
-                    1 -> app.switchGpu()
-                    else -> message(
-                        "Model",
-                        app.deviceAdvice() + "\n\nIn your browser, open huggingface.co/litert-community, " +
-                            "download the model file, then import it here. After importing you may delete the download.",
-                    )
-                }
-            }
-            .show()
-    }
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-    private fun memoryMenu() {
-        if (app.state.value.busy) return
-        if (app.memory == null) {
-            confirm("Set the unreadable memory file aside and start empty?") { app.setMemoryAside() }
-            return
-        }
-        val facts = app.facts()
-        val labels = facts.map { it.second } + "Erase all memory and history"
-        AlertDialog.Builder(this)
-            .setTitle(if (facts.isEmpty()) "Nothing remembered yet" else "Tap to forget")
-            .setItems(labels.toTypedArray()) { _, choice ->
-                if (choice < facts.size) {
-                    confirm("Forget \"${facts[choice].second}\" and messages that mention it?") {
-                        app.memory?.forget(facts[choice].first)
-                        app.refresh("Forgotten")
-                    }
-                } else {
-                    confirm("Erase everything Aze remembers? This cannot be undone.") {
-                        app.memory?.eraseAll()
-                        app.refresh("Memory erased")
-                    }
-                }
-            }
-            .show()
-    }
-
-    private fun backupMenu() {
-        if (app.state.value.busy || app.memory == null) return
-        AlertDialog.Builder(this)
-            .setTitle("Backup (not encrypted: keep the file private)")
-            .setItems(arrayOf("Export memory", "Restore from a backup")) { _, choice ->
-                if (choice == 0) {
-                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("text/plain")
-                        .putExtra(Intent.EXTRA_TITLE, "aze-memory.txt")
-                    startActivityForResult(intent, EXPORT)
-                } else {
-                    pick(RESTORE)
-                }
-            }
-            .show()
-    }
-
-    private fun pick(request: Int) {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-        startActivityForResult(intent, request)
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        val uri: Uri = data?.data ?: return
-        if (resultCode != RESULT_OK) return
-        when (requestCode) {
-            PICK_MODEL -> app.importModel(uri)
-            EXPORT -> attempt("Backup saved") {
-                contentResolver.openOutputStream(uri, "wt")!!.use {
-                    it.write(app.memory!!.export().toByteArray(Charsets.UTF_8))
-                }
-            }
-            RESTORE -> confirm("Replace current memory with this backup?") {
-                attempt("Backup restored") {
-                    val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
-                    app.memory!!.import(text)
-                }
-            }
-        }
-    }
-
-    private fun attempt(success: String, action: () -> Unit) {
-        val result = runCatching(action).fold({ success }, { "Failed: ${it.message}" })
-        app.refresh(result)
-    }
-
-    private fun confirm(question: String, action: () -> Unit) {
-        AlertDialog.Builder(this)
-            .setMessage(question)
-            .setPositiveButton("Yes") { _, _ -> action() }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun message(title: String, text: String) {
-        AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton("OK", null).show()
-    }
+    private fun square(size: Int) = LinearLayout.LayoutParams(dp(size), dp(size))
 
     private companion object {
-        const val PICK_MODEL = 1
-        const val EXPORT = 2
-        const val RESTORE = 3
+        const val VOICE = 1
     }
 }

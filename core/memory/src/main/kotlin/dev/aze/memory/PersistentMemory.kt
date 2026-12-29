@@ -11,7 +11,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** One message in the conversation history. */
-data class Episode(val id: String, val fromUser: Boolean, val text: String, val atMillis: Long)
+data class Episode(
+    val id: String,
+    val fromUser: Boolean,
+    val text: String,
+    val atMillis: Long,
+    val chatId: String = "default",
+)
 
 /**
  * Facts, history and usage, saved to one AES-GCM encrypted file after every change.
@@ -20,7 +26,7 @@ data class Episode(val id: String, val fromUser: Boolean, val text: String, val 
 class PersistentMemory(
     private val file: File,
     private val key: SecretKey,
-    private val maxEpisodes: Int = 500,
+    private val maxEpisodes: Int = 2000,
 ) {
     private var store = InMemoryStore()
     private val history = ArrayList<Episode>()
@@ -74,6 +80,12 @@ class PersistentMemory(
         save()
     }
 
+    /** Removes one chat's messages. Facts learned in it are kept. */
+    @Synchronized fun deleteChat(chatId: String) {
+        history.removeAll { it.chatId == chatId }
+        save()
+    }
+
     @Synchronized fun eraseAll() {
         store = InMemoryStore()
         history.clear()
@@ -93,7 +105,7 @@ class PersistentMemory(
                 ),
             )
         }
-        history.forEach { appendLine(line("E", it.id, it.fromUser.toString(), it.text, it.atMillis.toString())) }
+        history.forEach { appendLine(line("E", it.id, it.fromUser.toString(), it.text, it.atMillis.toString(), it.chatId)) }
         uses.forEach { (id, times) -> appendLine(line("U", id, times.joinToString(","))) }
     }
 
@@ -121,7 +133,7 @@ class PersistentMemory(
                         sourceIds = f[12].split(',').filter { it.isNotEmpty() }.toSet(),
                     ),
                 )
-                "E" -> newHistory += Episode(f[1], f[2].toBoolean(), f[3], f[4].toLong())
+                "E" -> newHistory += Episode(f[1], f[2].toBoolean(), f[3], f[4].toLong(), f.getOrElse(5) { "default" })
                 "U" -> newUses[f[1]] = f[2].split(',').filter { it.isNotEmpty() }.map { it.toLong() }
                 else -> error("unknown record ${f[0]}")
             }
