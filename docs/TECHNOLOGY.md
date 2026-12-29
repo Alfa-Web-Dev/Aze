@@ -50,7 +50,7 @@ Fine-tuning suits behaviour and skills, not fast-changing facts. Repeated weight
 
 ### Achievable with effort or some paid compute
 
-- Reliable UI automation across changing apps (`personal` build)
+- Reliable UI automation across changing apps
 - LoRA fine-tuning on your verified data
 - Small distilled specialist models
 - Always-available voice as device assistant

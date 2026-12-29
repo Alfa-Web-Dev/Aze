@@ -1,0 +1,5 @@
+# Parts that need the owner's attention whenever they change.
+/core/policy/   @Alfa-Web-Dev
+/core/learning/ @Alfa-Web-Dev
+/eval/          @Alfa-Web-Dev
+/.github/       @Alfa-Web-Dev

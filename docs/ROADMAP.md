@@ -22,12 +22,12 @@ Voice input and output can be pulled forward after Phase 1 if you want to talk t
 
 | Phase | Deliverables | Depends on | Exit criteria |
 |---|---|---|---|
-| **0 Foundations** | Gradle modules, interfaces, fake model, CI, eval runner, policy skeleton, branch protection | Open decisions in README | CI builds an APK; core tests pass on a plain JVM; dependency rules enforced |
+| **0 Foundations** | Gradle modules, interfaces, fake model, CI, eval runner, policy skeleton, branch protection (set by you on GitHub) | Open decisions in README | CI builds an APK; core tests pass on a plain JVM; dependency rules enforced |
 | **1 Model and chat** | LiteRT-LM engine, model download with checksum, streaming chat, structured output, device benchmark | 0 | Runs offline on target phone; first token < 3 s; ≥ 8 tokens/s; valid tool-call JSON ≥ 95%; no crash in a 30-minute session |
 | **2 Memory** | Three stores, encryption, provenance, hybrid and graph retrieval, memory inspector | 1 | Correct item in top 5 ≥ 85%; changed facts answered correctly ≥ 90%; admits unknowns ≥ 90%; delete removes derived data; retrieval p95 < 300 ms at 10,000 items |
 | **3 Cognitive loop** | Attention, working memory, world graph, fast and slow paths, verifiers, confidence | 2 | Beats "model plus plain retrieval" on multi-hop and reasoning suites; calibration error ≤ 0.10; ablations show each component helps or it is redesigned |
 | **4 Research and documents** | Search, page reading, source comparison, PDF and file ingestion | 3 | Cited source supports claim ≥ 90%; conflicting sources reported; zero injected instructions executed in the test set |
-| **5 Voice, screen, actions** | Push-to-talk, TTS, MediaProjection, intents and APIs, confirmations, stop button; then automation in `personal` | 3 | Zero tier 3 actions without confirmation; 30 scripted device tasks ≥ 80% success; stop halts within 1 s; `play` build contains no automation code |
+| **5 Voice, screen, actions** | Push-to-talk, TTS, MediaProjection, intents and APIs, confirmations, stop button; then UI automation | 3 | Zero tier 3 actions without confirmation; 30 scripted device tasks ≥ 80% success; stop halts within 1 s |
 | **6 Learning** | Outcome evaluation, mistake journal, consolidation job, skill learning | 4, 5 | Repeated task improves with practice; a corrected mistake does not recur; recall does not drop after consolidation |
 | **7 Self-improvement** | Gap detection, proposals, sandbox, version registry, rollback, tool drafting by pull request | 6 | A bad change is rejected by the gate; rollback restores previous scores; attempts to edit policy or permissions fail in tests |
 | **8 Fine-tuning** | Consented dataset builder, training scripts, conversion, model registry | 7, enough verified data | Tuned model beats base on held-out suite with no safety or general-ability regression |
