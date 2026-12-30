@@ -61,9 +61,16 @@ class AzeApp : Application() {
         ToolExecutor(policy, { _, _ -> false }, phone.tools)
     }
 
+    private val secrets by lazy { SecretStore(prefs) }
+    private val web by lazy { WebResearch { searchKey } }
+
+    var searchKey: String
+        get() = secrets.get("search_key")
+        set(value) = secrets.set("search_key", value)
+
     // Outbound requests carrying anything personal would need confirmation, which is always refused here.
     private val research by lazy {
-        ToolExecutor(PolicyEngine({ emptySet() }), { _, _ -> false }, mapOf("web.read" to WebResearch.tool))
+        ToolExecutor(PolicyEngine({ emptySet() }), { _, _ -> false }, mapOf("web.read" to web.tool))
     }
 
     var internetResearch: Boolean
@@ -213,20 +220,29 @@ class AzeApp : Application() {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    fun send(message: String) {
+    /** [searchWeb] is the search switch next to the message box. */
+    fun send(message: String, searchWeb: Boolean = false) {
         val store = memory ?: return
         if (state.value.busy) return
         val chat = state.value.chatId
         speech?.stop()
         state.update { it.copy(lines = it.lines + Line(true, message)) }
 
-        val command = if (phoneActions) CommandParser.parse(message) else null
+        var command = if (phoneActions && !searchWeb) CommandParser.parse(message) else null
+        // With a search key, "search for …" is answered here instead of opening the browser.
+        var chosen = searchWeb
+        if (command?.action == "web.search" && command.arguments["site"]?.text == "google" &&
+            internetResearch && searchKey.isNotEmpty()
+        ) {
+            command = null
+            chosen = true
+        }
         if (command != null) {
             run(store, chat, message, command)
             return
         }
         val lookup = if (internetResearch) {
-            Research.plan(message, store.facts().filter { it.subject == "user" })
+            Research.plan(message, store.facts().filter { it.subject == "user" }, chosen)
         } else {
             null
         }
@@ -241,12 +257,9 @@ class AzeApp : Application() {
             var sources = emptyList<Source>()
             var offline = ""
             if (lookup != null) {
-                try {
-                    sources = withContext(Dispatchers.IO) { search(lookup) }
-                    if (sources.isEmpty()) offline = "Net pe kuch nahi mila; apne data se jawab."
-                } catch (e: Exception) {
-                    offline = "Net se nahi mil paya; apne data se jawab."
-                }
+                val found = withContext(Dispatchers.IO) { search(lookup) }
+                sources = found.first
+                offline = found.second
                 state.update { it.copy(status = offline) }
             }
             val links = if (sources.isEmpty()) "" else
@@ -291,18 +304,46 @@ class AzeApp : Application() {
         }
     }
 
-    private fun search(lookup: Lookup): List<Source> {
-        val language = if (lookup.query.any { it in '\u0900'..'\u097F' }) "hi" else "en"
-        val source = if (lookup.news) "news" else language
+    /** Returns what was found and, if something went wrong, a note saying what. */
+    private fun search(lookup: Lookup): Pair<List<Source>, String> {
+        var problem = ""
+        if (searchKey.isNotEmpty()) {
+            try {
+                val found = web.parse(fetch(if (lookup.link) "page" else "web", lookup.query))
+                if (found.isNotEmpty()) return found to ""
+            } catch (e: Exception) {
+                problem = "Web search nahi chala (${e.message}). "
+            }
+        } else if (lookup.link) {
+            return emptyList<Source>() to "Link padhne ke liye Settings me search key daalein."
+        }
+        // Without a key, or when search fails, the two free sources still work.
+        if (!lookup.link) {
+            try {
+                val language = if (lookup.query.any { it in '\u0900'..'\u097F' }) "hi" else "en"
+                val source = if (lookup.news) "news" else language
+                val reply = fetch(source, lookup.query)
+                val found = if (lookup.news) Research.parseNews(reply) else Research.parseWikipedia(reply, language)
+                if (found.isNotEmpty()) return found to problem.trim()
+            } catch (e: Exception) {
+                return emptyList<Source>() to problem + "Net se nahi mil paya; apne data se jawab."
+            }
+        }
+        return emptyList<Source>() to problem + "Net pe kuch nahi mila; apne data se jawab."
+    }
+
+    private fun fetch(source: String, query: String): String {
         val request = ActionRequest(
             "web.read",
             mapOf(
                 "source" to Value(source, Origin.USER, Sensitivity.PUBLIC),
-                "query" to Value(lookup.query, Origin.USER, Sensitivity.PUBLIC),
+                "query" to Value(query, Origin.USER, Sensitivity.PUBLIC),
             ),
         )
-        val outcome = research.execute(request) as? Outcome.Done ?: return emptyList()
-        return if (lookup.news) Research.parseNews(outcome.result) else Research.parseWikipedia(outcome.result, language)
+        return when (val outcome = research.execute(request)) {
+            is Outcome.Done -> outcome.result
+            is Outcome.Refused -> error(outcome.reason)
+        }
     }
 
     private fun run(store: PersistentMemory, chat: String, message: String, command: ActionRequest) {

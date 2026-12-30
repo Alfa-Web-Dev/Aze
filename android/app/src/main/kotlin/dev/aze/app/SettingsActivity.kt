@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -75,9 +76,13 @@ class SettingsActivity : Activity() {
         section("Internet")
         toggle(
             "Internet research",
-            "For topic and news questions, sends only the topic to Wikipedia or Google News",
+            "Sends your search words to the web. Memory and chat history are not sent",
             app.internetResearch,
         ) { app.internetResearch = it }
+        item(
+            "Web search key (Tavily)",
+            if (app.searchKey.isEmpty()) "Not set: only Wikipedia and news headlines" else "Saved: full web search",
+        ) { editSearchKey() }
 
         section("Memory and data")
         item("Memory", "See and forget what Aze knows") { showMemory() }
@@ -141,6 +146,23 @@ class SettingsActivity : Activity() {
             .setView(field)
             .setPositiveButton("Save") { _, _ ->
                 app.instructions = field.text.toString().trim().take(1000)
+                build()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun editSearchKey() {
+        val field = EditText(this).apply {
+            hint = "tvly-…"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Web search key")
+            .setMessage("Free key: app.tavily.com par account banayein. Khali save karne se key hat jayegi.")
+            .setView(field)
+            .setPositiveButton("Save") { _, _ ->
+                app.searchKey = field.text.toString().trim()
                 build()
             }
             .setNegativeButton("Cancel", null)

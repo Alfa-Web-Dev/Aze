@@ -34,6 +34,22 @@ class ResearchTest {
     }
 
     @Test
+    fun freshQuestionsAndChosenSearchesGoOut() {
+        assertEquals("gold price today", Research.plan("gold price today kya hai", emptyList())?.query)
+        assertEquals("petrol ka rate kitna hai", Research.plan("petrol ka rate kitna hai", emptyList())?.query)
+        assertNull(Research.plan("aaj mood kharab hai yaar", listOf(fact("Ranchi")))?.takeIf { it.news })
+        assertNull(Research.plan("Ranchi weather today?", listOf(fact("Ranchi"))))
+        assertEquals("Ranchi weather today?", Research.plan("Ranchi weather today?", listOf(fact("Ranchi")), true)?.query)
+        assertNull(Research.plan("my password is hunter2", emptyList(), true))
+    }
+
+    @Test
+    fun linksAreReadOnlyWhenAsked() {
+        assertEquals(Lookup("https://example.com/a", false, true), Research.plan("summarize https://example.com/a.", emptyList()))
+        assertNull(Research.plan("https://example.com/a", emptyList()))
+    }
+
+    @Test
     fun readsWikipediaInSearchOrder() {
         val xml = """<?xml version="1.0"?><api><query><pages>
             <page index="2" title="Second"><extract>B</extract></page>

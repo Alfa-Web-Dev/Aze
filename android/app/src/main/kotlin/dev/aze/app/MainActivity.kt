@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var drawer: View
     private lateinit var chatList: LinearLayout
     private var shown: List<Line> = emptyList()
+    private var searchWeb = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,10 +68,25 @@ class MainActivity : Activity() {
         }
         send = iconButton(R.drawable.ic_send, "Send", R.color.on_button) { submit() }
         send.background = rounded(R.color.button, 20)
+        lateinit var globe: ImageButton
+        globe = iconButton(R.drawable.ic_web, "Web search") {
+            if (!app.internetResearch) {
+                status.text = "Settings me Internet research on karein."
+                status.visibility = View.VISIBLE
+                return@iconButton
+            }
+            searchWeb = !searchWeb
+            globe.background = if (searchWeb) rounded(R.color.surface, 20) else null
+            globe.alpha = if (searchWeb) 1f else 0.5f
+            input.hint = if (searchWeb) "Search the web" else "Message Aze"
+        }
+        globe.background = null
+        globe.alpha = 0.5f
         val pill = row().apply {
             background = rounded(R.color.bubble, 26)
             setPadding(dp(16), dp(4), dp(6), dp(4))
             addView(input, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(globe, square(40))
             addView(iconButton(R.drawable.ic_mic, "Voice input") { listen() }, square(44))
             addView(send, square(40))
         }
@@ -172,7 +188,7 @@ class MainActivity : Activity() {
         val text = input.text.toString().trim()
         if (text.isEmpty() || app.state.value.busy || app.memory == null) return
         input.text.clear()
-        app.send(text)
+        app.send(text, searchWeb && app.internetResearch)
     }
 
     /** Uses the phone's own speech dialog, so Aze needs no microphone permission. */

@@ -10,7 +10,7 @@ What Aze has to become, as stated by its owner. Every design choice is checked a
 | 4 | Plugin system | Not started |
 | 5 | Connects to almost all of the owner's apps and works inside them | Opens apps and prepares drafts only |
 | 6 | Can do coding | Limited to what the small model can do |
-| 7 | Uses the internet to research and inform when needed | First version: Wikipedia and news headlines |
+| 7 | Uses the internet to research and inform when needed | Full web search with the owner's free Tavily key; Wikipedia and news without one |
 | 8 | Works offline from its own data when there is no internet | Chat and memory work offline |
 | 9 | Zero budget | No paid services |
 | 10 | Personal use only, professional chat-style interface | First version built |
