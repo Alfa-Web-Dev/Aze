@@ -4,7 +4,7 @@ What Aze has to become, as stated by its owner. Every design choice is checked a
 
 | # | Requirement | State |
 |---|---|---|
-| 1 | Customisable: the model and behaviour adapt to the owner's needs | Instructions and memory only; fine-tuning not started |
+| 1 | Customisable: the model and behaviour adapt to the owner's needs | Core is an existing model customised under its own name (not trained from scratch); training notebook in `training/`, not yet run |
 | 2 | Advanced abilities that keep growing | Ongoing |
 | 3 | Upgrades itself according to the owner's needs, and can build a new model when needed | Not started; changes must be tested and reversible |
 | 4 | Plugin system | Not started |

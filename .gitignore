@@ -9,3 +9,6 @@ local.properties
 *.db
 *.litertlm
 *.gguf
+
+data.jsonl
+training/my_examples.jsonl
