@@ -14,6 +14,8 @@ import dev.aze.cognition.Source
 import dev.aze.cognition.describe
 import dev.aze.memory.Episode
 import dev.aze.memory.PersistentMemory
+import dev.aze.model.CatalogModel
+import dev.aze.model.ModelCatalog
 import dev.aze.policy.PolicyEngine
 import dev.aze.tools.Outcome
 import dev.aze.tools.ToolExecutor
@@ -50,7 +52,7 @@ class AzeApp : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var model: LiteRtModel? = null
     private var speech: TextToSpeech? = null
-    private val modelFile by lazy { File(filesDir, "models/model.litertlm") }
+    val models by lazy { ModelStore(this) }
     private val memoryFile by lazy { File(filesDir, "memory.bin") }
     private val prefs by lazy { getSharedPreferences("aze", MODE_PRIVATE) }
 
@@ -77,7 +79,17 @@ class AzeApp : Application() {
         get() = prefs.getBoolean("internet", true)
         set(value) { prefs.edit().putBoolean("internet", value).apply() }
 
-    val hasModel: Boolean get() = modelFile.exists()
+    /** Id of the catalog model in use, or "imported" for a file the user picked. */
+    var activeModel: String
+        get() = prefs.getString("model", "imported").orEmpty()
+        private set(value) { prefs.edit().putString("model", value).apply() }
+
+    private fun modelFile(): File? {
+        val chosen = ModelCatalog.models.firstOrNull { it.id == activeModel }
+        return (if (chosen != null) models.file(chosen) else models.imported)?.takeIf { it.exists() }
+    }
+
+    val hasModel: Boolean get() = modelFile() != null
     val useGpu: Boolean get() = prefs.getBoolean("gpu", false)
 
     var phoneActions: Boolean
@@ -99,7 +111,10 @@ class AzeApp : Application() {
         super.onCreate()
         openMemory()
         if (speakReplies) startSpeech()
-        if (memory != null && hasModel) loadModel()
+        // A download may have finished while Aze was closed.
+        val arrived = ModelCatalog.models.firstOrNull { models.state(it).kind == ModelState.Kind.DOWNLOADED }
+        if (memory != null && arrived != null) installModel(arrived)
+        else if (memory != null && hasModel) loadModel()
     }
 
     private fun startSpeech() {
@@ -163,10 +178,11 @@ class AzeApp : Application() {
 
     private suspend fun open(): String {
         val gpu = useGpu
+        val path = checkNotNull(modelFile()) { "no model installed" }.path
         model = withContext(Dispatchers.Default) {
             model?.close()
             model = null
-            LiteRtModel(modelFile.path, gpu, cacheDir.path)
+            LiteRtModel(path, gpu, cacheDir.path)
         }
         return ""
     }
@@ -183,8 +199,34 @@ class AzeApp : Application() {
         val hash = withContext(Dispatchers.IO) { copyModel(uri) }
         model?.close()
         model = null
+        activeModel = "imported"
         open()
         "Model ready. SHA-256: $hash"
+    }
+
+    /** Verifies a finished download and starts using it. */
+    fun installModel(chosen: CatalogModel) = job("${chosen.name} check ho raha hai…") {
+        withContext(Dispatchers.IO) { models.install(chosen) }
+        activeModel = chosen.id
+        open()
+        "${chosen.name} ready"
+    }
+
+    fun useModel(id: String) {
+        if (state.value.busy) return
+        activeModel = id
+        if (hasModel) loadModel()
+    }
+
+    fun deleteModel(chosen: CatalogModel) {
+        if (state.value.busy) return
+        if (activeModel == chosen.id) {
+            model?.close()
+            model = null
+            activeModel = "imported"
+        }
+        models.delete(chosen)
+        if (model == null && hasModel) loadModel()
     }
 
     private fun copyModel(uri: Uri): String {
@@ -213,7 +255,7 @@ class AzeApp : Application() {
                     }
                 }
             }
-            check(part.renameTo(modelFile)) { "could not save the model" }
+            check(part.renameTo(models.imported)) { "could not save the model" }
         } finally {
             part.delete()
         }
@@ -248,7 +290,7 @@ class AzeApp : Application() {
         }
         val engine = model
         if (engine == null && lookup == null) {
-            val hint = "Baat karne ke liye pehle Settings me model import karein. Phone commands abhi bhi chalenge."
+            val hint = "Baat karne ke liye pehle Settings me model download karein. Phone commands abhi bhi chalenge."
             state.update { it.copy(lines = it.lines + Line(false, hint)) }
             return
         }

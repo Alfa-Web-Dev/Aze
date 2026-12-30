@@ -10,8 +10,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The only code in Aze that touches the network. It can reach Tavily, Wikipedia and Google News
- * and nothing else. The Tavily key comes from [key], so it never appears in a request or audit log.
+ * Aze's own network requests. It can reach Tavily, Wikipedia and Google News and nothing else
+ * (model files are fetched separately by Android's download manager, see ModelStore). The Tavily key comes from [key], so it never appears in a request or audit log.
  */
 class WebResearch(private val key: () -> String) {
     val tool = Tool { request ->

@@ -14,9 +14,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import dev.aze.model.CatalogModel
+import dev.aze.model.ModelCatalog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Settings in titled sections. */
@@ -25,6 +28,7 @@ class SettingsActivity : Activity() {
     private var scope: CoroutineScope? = null
     private lateinit var status: TextView
     private lateinit var list: LinearLayout
+    private val modelRows = mutableMapOf<String, TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,14 +60,25 @@ class SettingsActivity : Activity() {
     private fun build() {
         list.removeAllViews()
 
-        section("Model")
-        item("Import model file", if (app.hasModel) "A model is installed" else "No model yet") { pick(PICK_MODEL) }
-        item("Which model should I use?", app.deviceAdvice()) {
-            message(
-                app.deviceAdvice() + "\n\nBrowser me huggingface.co/litert-community kholein, " +
-                    "model file download karein, phir yahan import karein.",
-            )
+        section("Models")
+        modelRows.clear()
+        ModelCatalog.models.forEach { model ->
+            val content = texts(model.name, describe(model))
+            modelRows[model.id] = content.getChildAt(1) as TextView
+            content.setOnClickListener { if (!app.state.value.busy) tapped(model) }
+            card(content)
         }
+        item(
+            "Import model file",
+            if (app.activeModel == "imported" && app.hasModel) "In use" else "Use a .litertlm file from your phone",
+        ) { pick(PICK_MODEL) }
+        if (app.activeModel != "imported" && app.models.imported.exists()) {
+            item("Use imported model", "Switch back to your own file") {
+                app.useModel("imported")
+                build()
+            }
+        }
+        item("Which model should I use?", app.deviceAdvice()) { message(app.deviceAdvice()) }
         toggle("Use GPU", "Faster, but can crash on some phones", app.useGpu) { app.setGpu(it) }
 
         section("Personalization")
@@ -97,7 +112,7 @@ class SettingsActivity : Activity() {
 
         section("About")
         val version = packageManager.getPackageInfo(packageName, 0).versionName
-        item("Aze $version", "Thinks on this phone. Uses the internet only for research, which you can switch off.") {}
+        item("Aze $version", "Thinks on this phone. Uses the internet for model downloads and research.") {}
     }
 
     private fun section(title: String) {
@@ -167,6 +182,63 @@ class SettingsActivity : Activity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun describe(model: CatalogModel): String {
+        val size = "%.1f GB".format(model.bytes / 1e9)
+        val state = app.models.state(model)
+        val line = when (state.kind) {
+            ModelState.Kind.INSTALLED -> if (app.activeModel == model.id) "✓ In use" else "Downloaded. Tap to use or delete"
+            ModelState.Kind.DOWNLOADING -> "Downloading ${state.percent}%. Tap to cancel"
+            ModelState.Kind.WAITING -> "Waiting for network (${state.percent}%). Tap to cancel"
+            ModelState.Kind.DOWNLOADED -> "Downloaded. Checking…"
+            ModelState.Kind.FAILED -> "Download failed. Tap to try again"
+            ModelState.Kind.ABSENT -> "Tap to download • $size"
+        }
+        return "${model.note}\n$line"
+    }
+
+    private fun tapped(model: CatalogModel) {
+        when (app.models.state(model).kind) {
+            ModelState.Kind.INSTALLED -> AlertDialog.Builder(this)
+                .setTitle(model.name)
+                .setPositiveButton("Use") { _, _ ->
+                    app.useModel(model.id)
+                    build()
+                }
+                .setNegativeButton("Delete") { _, _ ->
+                    confirm("Delete ${model.name} from this phone?") {
+                        app.deleteModel(model)
+                        build()
+                    }
+                }
+                .show()
+            ModelState.Kind.DOWNLOADING, ModelState.Kind.WAITING -> confirm("Cancel this download?") {
+                app.models.cancel(model)
+                build()
+            }
+            ModelState.Kind.DOWNLOADED -> app.installModel(model)
+            else -> AlertDialog.Builder(this)
+                .setTitle(model.name)
+                .setMessage("%.1f GB download hoga.".format(model.bytes / 1e9))
+                .setPositiveButton("Wi-Fi only") { _, _ -> download(model, false) }
+                .setNeutralButton("Mobile data bhi") { _, _ -> download(model, true) }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+    }
+
+    private fun download(model: CatalogModel, mobileData: Boolean) {
+        runCatching { app.models.start(model, mobileData) }.onFailure { message("Download shuru nahi hua: ${it.message}") }
+        build()
+    }
+
+    /** Refreshes download progress, and checks a file as soon as it has arrived. */
+    private fun watchDownloads() {
+        ModelCatalog.models.forEach { model ->
+            modelRows[model.id]?.text = describe(model)
+            if (!app.state.value.busy && app.models.state(model).kind == ModelState.Kind.DOWNLOADED) app.installModel(model)
+        }
     }
 
     private fun showMemory() {
@@ -251,6 +323,12 @@ class SettingsActivity : Activity() {
                     // Refresh the rows once an import or load finishes.
                     if (busy && !ui.busy) build()
                     busy = ui.busy
+                }
+            }
+            s.launch {
+                while (true) {
+                    watchDownloads()
+                    delay(1_000)
                 }
             }
         }
