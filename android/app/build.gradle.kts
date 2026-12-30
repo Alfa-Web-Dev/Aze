@@ -10,9 +10,20 @@ android {
         applicationId = "dev.aze.app"
         minSdk = 31
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.4.0"
         ndk { abiFilters += "arm64-v8a" }
+    }
+
+    // A fixed key lets a new build install over the old one without losing memory.
+    // CI provides it from repository secrets; without them the normal debug key is used.
+    System.getenv("AZE_KEYSTORE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path)
+            storePassword = System.getenv("AZE_KEYSTORE_PASSWORD")
+            keyAlias = "aze"
+            keyPassword = System.getenv("AZE_KEYSTORE_PASSWORD")
+        }
     }
 
     compileOptions {

@@ -1,0 +1,16 @@
+# Owner requirements
+
+What Aze has to become, as stated by its owner. Every design choice is checked against this list.
+
+| # | Requirement | State |
+|---|---|---|
+| 1 | Customisable: the model and behaviour adapt to the owner's needs | Instructions and memory only; fine-tuning not started |
+| 2 | Advanced abilities that keep growing | Ongoing |
+| 3 | Upgrades itself according to the owner's needs, and can build a new model when needed | Not started; changes must be tested and reversible |
+| 4 | Plugin system | Not started |
+| 5 | Connects to almost all of the owner's apps and works inside them | Opens apps and prepares drafts only |
+| 6 | Can do coding | Limited to what the small model can do |
+| 7 | Uses the internet to research and inform when needed | First version: Wikipedia and news headlines |
+| 8 | Works offline from its own data when there is no internet | Chat and memory work offline |
+| 9 | Zero budget | No paid services |
+| 10 | Personal use only, professional chat-style interface | First version built |

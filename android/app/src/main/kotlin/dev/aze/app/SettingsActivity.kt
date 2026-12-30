@@ -72,6 +72,13 @@ class SettingsActivity : Activity() {
         section("Phone")
         toggle("Phone actions", "Open apps, alarms, timer, torch, drafts, search", app.phoneActions) { app.phoneActions = it }
 
+        section("Internet")
+        toggle(
+            "Internet research",
+            "For topic and news questions, sends only the topic to Wikipedia or Google News",
+            app.internetResearch,
+        ) { app.internetResearch = it }
+
         section("Memory and data")
         item("Memory", "See and forget what Aze knows") { showMemory() }
         item("Export backup", "Not encrypted: keep the file private") { export() }
@@ -85,7 +92,7 @@ class SettingsActivity : Activity() {
 
         section("About")
         val version = packageManager.getPackageInfo(packageName, 0).versionName
-        item("Aze $version", "Runs on this phone. The app has no internet permission.") {}
+        item("Aze $version", "Thinks on this phone. Uses the internet only for research, which you can switch off.") {}
     }
 
     private fun section(title: String) {

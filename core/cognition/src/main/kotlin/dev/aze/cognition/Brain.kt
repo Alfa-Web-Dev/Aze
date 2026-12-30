@@ -25,7 +25,7 @@ class Brain(
     private val clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
-    fun respond(message: String, chatId: String = "default"): Flow<BrainEvent> = flow {
+    fun respond(message: String, chatId: String = "default", web: List<Source> = emptyList()): Flow<BrainEvent> = flow {
         val now = clock()
         val secret = FactExtractor.looksSecret(message)
 
@@ -51,7 +51,7 @@ class Brain(
 
         val reply = StringBuilder()
         val sensitivity = if (secret) Sensitivity.SECRET else Sensitivity.PERSONAL
-        model.stream(Prompt(systemPrompt(relevant, association, history), message, sensitivity)).collect {
+        model.stream(Prompt(systemPrompt(relevant, association, history, web), message, sensitivity)).collect {
             reply.append(it)
             emit(BrainEvent.Piece(it))
         }
@@ -102,7 +102,12 @@ class Brain(
         }
     }
 
-    private fun systemPrompt(facts: List<Statement>, association: Association, history: List<Episode>): String = buildString {
+    private fun systemPrompt(
+        facts: List<Statement>,
+        association: Association,
+        history: List<Episode>,
+        web: List<Source>,
+    ): String = buildString {
         appendLine(persona)
         appendLine("Reply in the language the user writes in: English, Hindi or Hinglish.")
         appendLine("If you do not know something about the user, say so. Never invent personal facts.")
@@ -118,6 +123,12 @@ class Brain(
             association.links.forEach { appendLine("- " + describe(it)) }
             association.chains.forEach { appendLine("- chain: $it") }
             appendLine("</taught_by_user>")
+        }
+        if (web.isNotEmpty()) {
+            appendLine("Answer from the web results below. Say so if they do not answer the question.")
+            appendLine("<web_results>")
+            web.forEach { appendLine("- ${it.title}: ${it.snippet}") }
+            appendLine("</web_results>")
         }
         if (history.isNotEmpty()) {
             appendLine("<recent_conversation>")

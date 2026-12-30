@@ -39,7 +39,7 @@ Voice input and output can be pulled forward after Phase 1 if you want to talk t
 |---|---|
 | Phase 0 | Done; branch protection still to be set |
 | Phase 1: engine, streaming chat, model import | Written; needs testing and benchmarks on the phone |
-| Phase 1: in-app download with checksum | Replaced by file import, so the app has no network access |
+| Phase 1: in-app download with checksum | Replaced by file import. Network access was added later, only for internet research |
 | Phase 1: structured output | Not started |
 | Phase 2: facts, forgetting, encryption, backup | First version: rule-based extraction and one encrypted file, not SQLite; no associative graph yet |
 | Phase 3: associative memory | First version: taught links, spreading activation, causal chains. Built ahead of the phone tests because it needs no device; the rest of Phase 3 is open |

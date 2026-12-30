@@ -8,6 +8,9 @@ import android.speech.tts.TextToSpeech
 import dev.aze.cognition.Brain
 import dev.aze.cognition.BrainEvent
 import dev.aze.cognition.CommandParser
+import dev.aze.cognition.Lookup
+import dev.aze.cognition.Research
+import dev.aze.cognition.Source
 import dev.aze.cognition.describe
 import dev.aze.memory.Episode
 import dev.aze.memory.PersistentMemory
@@ -15,6 +18,9 @@ import dev.aze.policy.PolicyEngine
 import dev.aze.tools.Outcome
 import dev.aze.tools.ToolExecutor
 import dev.aze.types.ActionRequest
+import dev.aze.types.Origin
+import dev.aze.types.Sensitivity
+import dev.aze.types.Value
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -54,6 +60,15 @@ class AzeApp : Application() {
         // Nothing here needs a confirmation dialog; if policy ever asks for one, the action is refused.
         ToolExecutor(policy, { _, _ -> false }, phone.tools)
     }
+
+    // Outbound requests carrying anything personal would need confirmation, which is always refused here.
+    private val research by lazy {
+        ToolExecutor(PolicyEngine({ emptySet() }), { _, _ -> false }, mapOf("web.read" to WebResearch.tool))
+    }
+
+    var internetResearch: Boolean
+        get() = prefs.getBoolean("internet", true)
+        set(value) { prefs.edit().putBoolean("internet", value).apply() }
 
     val hasModel: Boolean get() = modelFile.exists()
     val useGpu: Boolean get() = prefs.getBoolean("gpu", false)
@@ -210,38 +225,84 @@ class AzeApp : Application() {
             run(store, chat, message, command)
             return
         }
+        val lookup = if (internetResearch) {
+            Research.plan(message, store.facts().filter { it.subject == "user" })
+        } else {
+            null
+        }
         val engine = model
-        if (engine == null) {
+        if (engine == null && lookup == null) {
             val hint = "Baat karne ke liye pehle Settings me model import karein. Phone commands abhi bhi chalenge."
             state.update { it.copy(lines = it.lines + Line(false, hint)) }
             return
         }
         state.update { it.copy(lines = it.lines + Line(false, "…")) }
-        job("") {
-            var notes = ""
+        job(if (lookup != null) "Net pe dhoondh raha hoon…" else "") {
+            var sources = emptyList<Source>()
+            var offline = ""
+            if (lookup != null) {
+                try {
+                    sources = withContext(Dispatchers.IO) { search(lookup) }
+                    if (sources.isEmpty()) offline = "Net pe kuch nahi mila; apne data se jawab."
+                } catch (e: Exception) {
+                    offline = "Net se nahi mil paya; apne data se jawab."
+                }
+                state.update { it.copy(status = offline) }
+            }
+            val links = if (sources.isEmpty()) "" else
+                "\n\nSources:\n" + sources.joinToString("\n") { "• ${it.title}\n${it.url}" }
+
+            var notes = offline
             val reply = StringBuilder()
-            val persona = "You are Aze, a friendly and concise personal assistant. $instructions"
-            withContext(Dispatchers.Default) {
-                Brain(store, engine, persona).respond(message, chat).collect { event ->
-                    when (event) {
-                        is BrainEvent.Learned ->
-                            notes += "Yaad rakha: " + event.claims.joinToString {
-                                val who = if (it.subject == "user") "" else "${it.subject} "
-                                "$who${it.predicate.replace('_', ' ')}: ${it.value}"
+            if (engine == null) {
+                reply.append(
+                    if (sources.isEmpty()) "Net se jawab nahi mila, aur offline jawab ke liye model chahiye."
+                    else sources.joinToString("\n\n") { "${it.title}: ${it.snippet}" },
+                )
+                val now = System.currentTimeMillis()
+                store.record(Episode(UUID.randomUUID().toString(), true, message, now, chat))
+                store.record(Episode(UUID.randomUUID().toString(), false, reply.toString() + links, now, chat))
+            } else {
+                val persona = "You are Aze, a friendly and concise personal assistant. $instructions"
+                withContext(Dispatchers.Default) {
+                    Brain(store, engine, persona).respond(message, chat, sources).collect { event ->
+                        when (event) {
+                            is BrainEvent.Learned ->
+                                notes += "\nYaad rakha: " + event.claims.joinToString {
+                                    val who = if (it.subject == "user") "" else "${it.subject} "
+                                    "$who${it.predicate.replace('_', ' ')}: ${it.value}"
+                                }
+                            is BrainEvent.Connected ->
+                                notes += "\nJoda: " + event.chains.joinToString("; ")
+                            is BrainEvent.Piece -> {
+                                reply.append(event.text)
+                                val text = reply.toString()
+                                state.update { it.copy(lines = it.lines.dropLast(1) + Line(false, text)) }
                             }
-                        is BrainEvent.Connected ->
-                            notes += "\nJoda: " + event.chains.joinToString("; ")
-                        is BrainEvent.Piece -> {
-                            reply.append(event.text)
-                            val text = reply.toString()
-                            state.update { it.copy(lines = it.lines.dropLast(1) + Line(false, text)) }
                         }
                     }
                 }
             }
+            // Links are shown now; they are not read aloud.
+            val shown = reply.toString() + links
+            state.update { it.copy(lines = it.lines.dropLast(1) + Line(false, shown)) }
             if (speakReplies) speak(reply.toString())
             notes.trim()
         }
+    }
+
+    private fun search(lookup: Lookup): List<Source> {
+        val language = if (lookup.query.any { it in '\u0900'..'\u097F' }) "hi" else "en"
+        val source = if (lookup.news) "news" else language
+        val request = ActionRequest(
+            "web.read",
+            mapOf(
+                "source" to Value(source, Origin.USER, Sensitivity.PUBLIC),
+                "query" to Value(lookup.query, Origin.USER, Sensitivity.PUBLIC),
+            ),
+        )
+        val outcome = research.execute(request) as? Outcome.Done ?: return emptyList()
+        return if (lookup.news) Research.parseNews(outcome.result) else Research.parseWikipedia(outcome.result, language)
     }
 
     private fun run(store: PersistentMemory, chat: String, message: String, command: ActionRequest) {
