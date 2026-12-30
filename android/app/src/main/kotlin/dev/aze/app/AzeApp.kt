@@ -2,6 +2,7 @@ package dev.aze.app
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
@@ -95,6 +96,17 @@ class AzeApp : Application() {
     var phoneActions: Boolean
         get() = prefs.getBoolean("actions", true)
         set(value) { prefs.edit().putBoolean("actions", value).apply() }
+
+    var floatingButton: Boolean
+        get() = prefs.getBoolean("bubble", false)
+        set(value) { prefs.edit().putBoolean("bubble", value).apply() }
+
+    /** Shows or removes the button over other apps. Call only while Aze is on screen. */
+    fun syncFloatingButton() {
+        val service = Intent(this, BubbleService::class.java)
+        if (floatingButton && android.provider.Settings.canDrawOverlays(this)) startForegroundService(service)
+        else stopService(service)
+    }
 
     var speakReplies: Boolean
         get() = prefs.getBoolean("speak", false)

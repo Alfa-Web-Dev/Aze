@@ -213,6 +213,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        app.syncFloatingButton()
         scope = MainScope().also { s ->
             s.launch {
                 app.state.collect { ui ->

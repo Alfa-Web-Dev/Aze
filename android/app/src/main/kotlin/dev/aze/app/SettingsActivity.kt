@@ -88,6 +88,12 @@ class SettingsActivity : Activity() {
         section("Phone")
         toggle("Phone actions", "Open apps, alarms, timer, torch, drafts, search", app.phoneActions) { app.phoneActions = it }
 
+        toggle(
+            "Floating button",
+            "A small button over other apps: tap and speak. Long-press it to close",
+            app.floatingButton,
+        ) { setFloatingButton(it) }
+
         section("Internet")
         toggle(
             "Internet research",
@@ -239,6 +245,23 @@ class SettingsActivity : Activity() {
             modelRows[model.id]?.text = describe(model)
             if (!app.state.value.busy && app.models.state(model).kind == ModelState.Kind.DOWNLOADED) app.installModel(model)
         }
+    }
+
+    private fun setFloatingButton(on: Boolean) {
+        app.floatingButton = on
+        if (on && !android.provider.Settings.canDrawOverlays(this)) {
+            message("Agli screen pe Aze ko \"Display over other apps\" ki ijazat dein, phir wapas aayein.")
+            startActivity(
+                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+            )
+        }
+        app.syncFloatingButton()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The permission may have just been granted.
+        app.syncFloatingButton()
     }
 
     private fun showMemory() {
