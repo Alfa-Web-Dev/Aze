@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="access_description">Lets Aze show its floating button, and read the screen and tap, type and scroll when you give it a task. It never acts on its own, and stays away from payment, password and permission screens.</string>
+</resources>

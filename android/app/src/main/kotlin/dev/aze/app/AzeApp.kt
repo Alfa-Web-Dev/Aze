@@ -3,6 +3,7 @@ package dev.aze.app
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
@@ -11,6 +12,7 @@ import dev.aze.cognition.BrainEvent
 import dev.aze.cognition.CommandParser
 import dev.aze.cognition.Lookup
 import dev.aze.cognition.Research
+import dev.aze.cognition.ScreenPlanner
 import dev.aze.cognition.Source
 import dev.aze.cognition.describe
 import dev.aze.memory.Episode
@@ -98,14 +100,73 @@ class AzeApp : Application() {
         set(value) { prefs.edit().putBoolean("actions", value).apply() }
 
     var floatingButton: Boolean
-        get() = prefs.getBoolean("bubble", false)
-        set(value) { prefs.edit().putBoolean("bubble", value).apply() }
+        get() = prefs.getBoolean("bubble", true)
+        set(value) {
+            prefs.edit().putBoolean("bubble", value).apply()
+            AzeAccessService.instance?.syncBubble()
+        }
 
-    /** Shows or removes the button over other apps. Call only while Aze is on screen. */
-    fun syncFloatingButton() {
-        val service = Intent(this, BubbleService::class.java)
-        if (floatingButton && android.provider.Settings.canDrawOverlays(this)) startForegroundService(service)
-        else stopService(service)
+    @Volatile
+    var taskRunning = false
+        private set
+
+    @Volatile
+    private var stopRequested = false
+
+    fun stopTask() { stopRequested = true }
+
+    /**
+     * Handles a message as a command for the screen, if it is one. [spoken] is true for the
+     * floating button, where a plain instruction is a task; in chat that needs "phone pe …".
+     */
+    fun screenRequest(message: String, spoken: Boolean): Boolean {
+        val store = memory ?: return false
+        if (!phoneActions || state.value.busy) return false
+        val direct = ScreenPlanner.direct(message)
+        // Commands with their own safe route ("open youtube", "torch on karo") keep using it.
+        if (direct == null && CommandParser.parse(message) != null) return false
+        val goal = if (direct == null) ScreenPlanner.goal(message, spoken) ?: return false else null
+        val chat = state.value.chatId
+        state.update { it.copy(lines = it.lines + Line(true, message)) }
+
+        fun finish(result: String) {
+            val now = System.currentTimeMillis()
+            store.record(Episode(UUID.randomUUID().toString(), true, message, now, chat))
+            store.record(Episode(UUID.randomUUID().toString(), false, result, now, chat))
+            state.update { it.copy(lines = it.lines + Line(false, result)) }
+            Toast.makeText(this, result, Toast.LENGTH_LONG).show()
+            if (speakReplies) speak(result)
+        }
+
+        val service = AzeAccessService.instance
+        val engine = model
+        if (service == null) {
+            finish("Screen control band hai. Settings > Screen control se chalu karein.")
+        } else if (goal != null && engine == null) {
+            finish("Kai step wale kaam ke liye pehle model download karein.")
+        } else {
+            stopRequested = false
+            taskRunning = true
+            service.syncBubble()
+            job("Phone pe kaam ho raha hai… ■ se rokein") {
+                try {
+                    val result = withContext(Dispatchers.Default) {
+                        // Time for the speech dialog to close, so the app underneath is what gets read.
+                        Thread.sleep(700)
+                        val control = ScreenControl(service, actions, { stopRequested }) { step ->
+                            state.update { it.copy(status = step) }
+                        }
+                        if (direct != null) control.direct(direct) else control.goal(goal!!, engine!!)
+                    }
+                    finish(result)
+                } finally {
+                    taskRunning = false
+                    service.syncBubble()
+                }
+                ""
+            }
+        }
+        return true
     }
 
     var speakReplies: Boolean
@@ -278,6 +339,7 @@ class AzeApp : Application() {
     fun send(message: String, searchWeb: Boolean = false) {
         val store = memory ?: return
         if (state.value.busy) return
+        if (!searchWeb && screenRequest(message, spoken = false)) return
         val chat = state.value.chatId
         speech?.stop()
         state.update { it.copy(lines = it.lines + Line(true, message)) }

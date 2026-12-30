@@ -66,3 +66,12 @@ This follows the [CaMeL](https://arxiv.org/abs/2503.18813) design of separating 
 ## Protecting the safety rules
 
 `core/policy/`, `core/learning/`, `eval/` and `.github/` are listed in CODEOWNERS, and `ProposalGuard` rejects self-improvement proposals that touch them or the build files. Protect `main` on GitHub: require a pull request and a passing CI run. Required owner approval becomes useful once Aze proposes changes from a separate account, because GitHub does not let an author approve their own pull request. Any token Aze later uses to propose pull requests must not be able to merge them or edit repository settings.
+
+## Screen control as built
+
+The owner approves a multi-step task once. `ScreenGuard` then checks every step: ordinary taps,
+typing and scrolling run; sending, deleting, installing, calling, confirming and unnamed buttons
+ask again; payment, bank, password, permission and system-settings screens are refused even if
+approved. A task is limited to 15 steps and has a stop button. Screen content is not stored.
+The guard works from app names and button labels, so it is a strong filter, not a proof: a button
+with a misleading label, or a money app with an unusual name, could get through.

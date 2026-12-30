@@ -4,10 +4,6 @@
     <!-- For internet research only; see WebResearch.kt. It can be switched off in Settings. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- For the floating button, which the user switches on in Settings. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Lets "open <app>" find the apps that have a launcher icon. -->
     <queries>
@@ -45,13 +41,18 @@
             android:exported="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Screen control. Only the system can bind to it, and only after the user switches it on. -->
         <service
-            android:name=".BubbleService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating assistant button chosen by the user" />
+            android:name=".AzeAccessService"
+            android:exported="true"
+            android:label="Aze"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/aze_access" />
         </service>
 
         <!-- Needed for the GPU backend. -->

@@ -44,3 +44,26 @@ data class ActionRequest(
     val arguments: Map<String, Value> = emptyMap(),
     val targetPackage: String? = null,
 )
+
+/** One thing on the screen that can be read or acted on. */
+data class Element(
+    val index: Int,
+    val label: String,
+    val clickable: Boolean = false,
+    val editable: Boolean = false,
+    val scrollable: Boolean = false,
+    val password: Boolean = false,
+)
+
+data class Screen(val app: String, val elements: List<Element>)
+
+/** One move on the screen. */
+sealed interface Step {
+    data class Tap(val index: Int) : Step
+    data class Type(val index: Int, val text: String) : Step
+    data class Scroll(val down: Boolean) : Step
+    data object Back : Step
+    data object Home : Step
+    data class Open(val app: String) : Step
+    data class Done(val message: String) : Step
+}

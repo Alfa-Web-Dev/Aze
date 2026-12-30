@@ -41,6 +41,7 @@ class VoiceActivity : Activity() {
             say("Aze abhi busy hai.")
             return
         }
+        if (app.screenRequest(said, spoken = true)) return
         val command = app.phoneActions && CommandParser.parse(said) != null
         if (!command) startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         app.send(said)

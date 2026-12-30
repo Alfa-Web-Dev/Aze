@@ -78,6 +78,7 @@ class PolicyEngine(
             "alarm.set" to RiskTier.REVERSIBLE,
             "timer.set" to RiskTier.REVERSIBLE,
             "torch.set" to RiskTier.REVERSIBLE,
+            // Screen control is checked step by step by ScreenGuard instead.
             "ui.tap" to RiskTier.SENSITIVE,
             "ui.type" to RiskTier.SENSITIVE,
             "message.send" to RiskTier.SENSITIVE,

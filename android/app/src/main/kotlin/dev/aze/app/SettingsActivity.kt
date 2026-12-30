@@ -88,11 +88,13 @@ class SettingsActivity : Activity() {
         section("Phone")
         toggle("Phone actions", "Open apps, alarms, timer, torch, drafts, search", app.phoneActions) { app.phoneActions = it }
 
-        toggle(
-            "Floating button",
-            "A small button over other apps: tap and speak. Long-press it to close",
-            app.floatingButton,
-        ) { setFloatingButton(it) }
+        item(
+            "Screen control",
+            if (AzeAccessService.instance != null) "On: Aze can tap, type and scroll for you" else "Off. Tap to set up",
+        ) { setUpScreenControl() }
+        toggle("Floating button", "Talk to Aze from over any app (needs screen control)", app.floatingButton) {
+            app.floatingButton = it
+        }
 
         section("Internet")
         toggle(
@@ -247,21 +249,27 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun setFloatingButton(on: Boolean) {
-        app.floatingButton = on
-        if (on && !android.provider.Settings.canDrawOverlays(this)) {
-            message("Agli screen pe Aze ko \"Display over other apps\" ki ijazat dein, phir wapas aayein.")
-            startActivity(
-                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+    private fun setUpScreenControl() {
+        AlertDialog.Builder(this)
+            .setTitle("Screen control")
+            .setMessage(
+                "Aze aapke diye hue kaam ke liye screen padh kar tap, type aur scroll karega. " +
+                    "Payment, bank, password aur permission screens ko nahi chhooyega.\n\n" +
+                    "Agli screen pe: Installed apps > Aze > On.\n\n" +
+                    "Agar Android \"Restricted setting\" bole: phone Settings > Apps > Aze > ⋮ > " +
+                    "Allow restricted settings, phir dobara try karein.",
             )
-        }
-        app.syncFloatingButton()
+            .setPositiveButton("Open settings") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     override fun onResume() {
         super.onResume()
-        // The permission may have just been granted.
-        app.syncFloatingButton()
+        // Screen control may have just been switched on or off.
+        build()
     }
 
     private fun showMemory() {
