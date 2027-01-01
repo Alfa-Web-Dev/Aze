@@ -238,6 +238,16 @@ object RealtimeKnowledgeEngine {
             }
         }
 
+        // Aze's own metasearch needs no key, so it comes before any outside answering service.
+        val hits = AzeWebSearch.search(context, cleanQuery, limit = 3)
+        if (hits.isNotEmpty()) {
+            return@withContext RealtimeSearchResult(
+                true, "aze_search",
+                hits.joinToString(" ") { "${it.title}: ${it.snippet.take(200)}" },
+                hits.map { it.url },
+            )
+        }
+
         // 2. Live Google Search Grounding via Gemini REST (standalone ~0.8-1.4s)
         val apiKey = apiKeyOverride.trim().ifBlank { AgentPrefs.getEffectiveGeminiApiKey(context) }
         if (apiKey.isNotEmpty()) {

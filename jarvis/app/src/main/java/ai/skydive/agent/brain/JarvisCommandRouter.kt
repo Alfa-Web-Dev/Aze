@@ -173,6 +173,25 @@ object JarvisCommandRouter {
             emitReply(trimmed, reply, source, fastSpeech = true, callbacks = callbacks)
             return
         }
+        AzeWebSearch.serverCommand(context, rawText)?.let {
+            emitReply(trimmed, it, source, true, callbacks)
+            return
+        }
+        AzeWebSearch.command(trimmed)?.let { query ->
+            callbacks.onBargeIn()
+            val hits = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AzeWebSearch.search(context, query) }
+            if (revision != voiceRevision.get()) return
+            if (hits.isEmpty()) {
+                emitReply(trimmed, "I couldn't get any web results. Check your internet connection and try again.", source, true, callbacks)
+                return
+            }
+            val report = AzeWebSearch.report(hits)
+            lastAssistantReply = report
+            McpState.recordLocalExchange(trimmed, report, source = source)
+            McpState.setCaption(hits.first().title)
+            if (callbacks.speakReply) callbacks.onSpeak(AzeWebSearch.spoken(hits), false) else McpState.setOrbState(VoiceOrbState.IDLE)
+            return
+        }
         DeviceShortcuts.parse(rawText)?.let { action ->
             val detail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 if (revision != voiceRevision.get()) return@withContext null

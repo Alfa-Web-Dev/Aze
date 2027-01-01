@@ -210,6 +210,16 @@ object HybridJarvisBrain {
                 return@withContext HybridTurnResult(true,answer.speech,0,"visual_" + answer.provider)
             }
             if (request.current) {
+                val found = AzeWebSearch.search(context, userText)
+                if (turn != activeSessionCounter.get()) throw kotlinx.coroutines.CancellationException("New question")
+                if (found.isNotEmpty()) {
+                    val report = AzeWebSearch.report(found)
+                    appendHistory("user", userText)
+                    appendHistory("assistant", report)
+                    onStreamingSentence(AzeWebSearch.spoken(found), true, false)
+                    McpState.setCaption(found.first().title)
+                    return@withContext HybridTurnResult(true, report, 0, "aze_search")
+                }
                 val message = if (request.hindi) "अभी ताज़ा जानकारी की पुष्टि नहीं हो सकी।" else
                     "I couldn’t verify a current answer. Check your connection and Gemini Search access."
                 onStreamingSentence(message, true, false)
@@ -314,6 +324,9 @@ object HybridJarvisBrain {
         var consecutiveEmptySegments = 0
         var reactTurnCount = 0
         val taughtNotes = ai.skydive.agent.core.AzeMemory.notes(context, userText)
+        // The on-device model has no search of its own. Only public topics are sent out.
+        val lookup = if (useLiteRt && !localOnly) dev.aze.cognition.Research.plan(userText, emptyList()) else null
+        val webNotes = if (lookup == null || lookup.link) "" else AzeWebSearch.notes(AzeWebSearch.search(context, lookup.query, limit = 3))
 
         for (turnIndex in 0 until maxLoopTurns) {
             if (activeSessionCounter.get() != mySessionId || SafetyFloorAndTaintGuard.hasHumanYielded()) {
@@ -321,7 +334,7 @@ object HybridJarvisBrain {
                 break
             }
 
-            val baseSysPrompt = (offlinePrompt ?: buildJarvisSystemPrompt(context, mode, activeTaskGoal, cognitiveMode)) + taughtNotes
+            val baseSysPrompt = (offlinePrompt ?: buildJarvisSystemPrompt(context, mode, activeTaskGoal, cognitiveMode)) + taughtNotes + webNotes
             val systemPrompt = if (continuousMode) {
                 baseSysPrompt + "\n\n" + ContinuousTaskEngine.buildSystemDirective(activeTaskGoal)
             } else {
@@ -491,7 +504,9 @@ object HybridJarvisBrain {
                 }
             }
             val memChunk = parser.getCapturedMemoryPayload()
-            if (memChunk.isNotBlank()) rawCapturedMemory.append(memChunk).append('\n')
+            if (memChunk.isNotBlank() && webNotes.isEmpty()) rawCapturedMemory.append(memChunk).append('\n')
+            // A web page must never cause a phone action or a saved memory.
+            if (webNotes.isNotEmpty()) pendingCommands.removeAll { it !is JarvisDslCommand.Done }
 
             var requestedReadScreen = false
             var pausedForConfirmation = false
