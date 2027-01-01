@@ -22,3 +22,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Deepx"
 include(":app")
+
+// Aze's own brain, shared with the root project so there is one copy of the code.
+include(":core:types", ":core:model", ":core:memory", ":core:cognition")
+project(":core").projectDir = file("../core")

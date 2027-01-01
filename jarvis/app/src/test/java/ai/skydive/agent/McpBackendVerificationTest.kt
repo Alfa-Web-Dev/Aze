@@ -743,7 +743,8 @@ class McpBackendVerificationTest {
             SafetyFloorAndTaintGuard.evaluateAction("tap_text", targetLabel = "Publish").decision
         )
         assertEquals(
-            SafetyFloorAndTaintGuard.GateDecision.REQUIRE_HUMAN_CONFIRMATION,
+            // Aze is stricter than the imported app: payments cannot be approved at all.
+            SafetyFloorAndTaintGuard.GateDecision.HARD_DENY,
             SafetyFloorAndTaintGuard.evaluateAction("tap_text", targetLabel = "Pay Now").decision
         )
         assertEquals(
@@ -757,7 +758,12 @@ class McpBackendVerificationTest {
             val code = res["structuredContent"]!!.jsonObject["code"]?.jsonPrimitive?.contentOrNull
             assertFalse("False confirmation_required on '$safeLabel'", code == "confirmation_required")
         }
-        for (riskyLabel in listOf("Delete Account", "Uninstall", "Pay Now", "Checkout", "Publish")) {
+        for (payLabel in listOf("Pay Now", "Checkout", "Pay ₹499", "Proceed to pay id/button")) {
+            val res = callTool("tap", buildJsonObject { put("x", 100); put("y", 100); put("label", payLabel); put("confirmed", true) })
+            val code = res["structuredContent"]!!.jsonObject["code"]?.jsonPrimitive?.contentOrNull
+            assertEquals("Expected hard block on '$payLabel'", "permission_or_safety_blocked", code)
+        }
+        for (riskyLabel in listOf("Delete Account", "Uninstall", "Publish")) {
             val res = callTool("tap", buildJsonObject { put("x", 100); put("y", 100); put("label", riskyLabel) })
             val code = res["structuredContent"]!!.jsonObject["code"]?.jsonPrimitive?.contentOrNull
             assertEquals("Expected confirmation_required on '$riskyLabel'", "confirmation_required", code)

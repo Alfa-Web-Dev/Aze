@@ -52,6 +52,18 @@ object SafetyFloorAndTaintGuard {
         "भेजें", "पेमेंट", "डिलीट"
     )
 
+    /** Aze rule: payments are the user's own job. No confirmation or token can allow these. */
+    private val PAYMENT_PHRASES = Regex(
+        "(?<![\\p{L}\\p{N}])(pay now|buy now|place order|checkout|proceed to pay|पेमेंट|भुगतान)(?![\\p{L}\\p{N}])"
+    )
+
+    /** Single words count only at either end of a label, or before an amount, so titles stay usable. */
+    private val PAYMENT_WORDS = Regex("^(pay|transfer)(?![\\p{L}\\p{N}])|(?<![\\p{L}\\p{N}])(pay|transfer)$|(?<![\\p{L}\\p{N}])pay (₹|rs\\.?|\\$|\\d)")
+
+    private val PRESS_TOOLS = setOf(
+        "tap", "tap_text", "tap_normalized", "double_tap", "long_press", "select_screen_item"
+    )
+
     private val PROMPT_INJECTION_MARKERS = listOf(
         Regex("(?i)\\bignore\\s+(all\\s+)?previous\\s+instructions\\b"),
         Regex("(?i)\\bsystem\\s*prompt\\s*:"),
@@ -130,10 +142,20 @@ object SafetyFloorAndTaintGuard {
             }
         }
 
+        val normLabel = targetLabel.lowercase(Locale.US).trim()
+        if (toolName in PRESS_TOOLS &&
+            (PAYMENT_PHRASES.containsMatchIn(normLabel) || PAYMENT_WORDS.containsMatchIn(normLabel))
+        ) {
+            return GateAssessment(
+                decision = GateDecision.HARD_DENY,
+                reason = "Blocked: Aze never presses payment buttons. Please do this yourself.",
+                riskCategory = "payment"
+            )
+        }
+
         val alwaysConfirmTools = setOf(
             "call_contact", "whatsapp_message", "send_sms", "delete_file"
         )
-        val normLabel = targetLabel.lowercase(Locale.US)
         val hitsSensitiveButton = (toolName == "tap" || toolName == "tap_text") &&
             SENSITIVE_SEND_OR_MUTATE_KEYWORDS.any { kw ->
                 normLabel == kw || normLabel.startsWith("$kw ") || normLabel.endsWith(" $kw")

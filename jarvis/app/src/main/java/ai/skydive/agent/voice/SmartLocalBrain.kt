@@ -412,7 +412,7 @@ object SmartLocalBrain {
         RegexOption.IGNORE_CASE
     )
     private val REMEMBER_FACT_REGEX = Regex(
-        """^(?:(?:always\s+)?remember(?:\s+that)?|yaad\s+rakhna(?:\s+ki)?|याद\s+रखना(?:\s+कि)?)\s+(.+?)[.?!।]*$""",
+        """^(?:(?:always\s+)?remember(?:\s+that)?|learn\s+that|(?:sikho|seekho)\s+ki|yaad\s+rakhna(?:\s+ki)?|याद\s+रखना(?:\s+कि)?)\s+(.+?)[.?!।]*$""",
         RegexOption.IGNORE_CASE
     )
     private val FORGET_FACT_REGEX = Regex(
@@ -767,15 +767,18 @@ object SmartLocalBrain {
             val pinAlways = raw.trim().lowercase(Locale.US).startsWith("always remember")
             val mode = if (pinAlways) ai.skydive.agent.core.MemoryMode.ALWAYS else ai.skydive.agent.core.MemoryMode.PASSIVE
             val saved = ai.skydive.agent.core.PersonalMemory.rememberFact(context, fact, mode = mode)
+            val links = if (saved) ai.skydive.agent.core.AzeMemory.learn(context, raw) else emptyList()
+            val connected = if (links.isEmpty()) "" else " Connected: ${links.joinToString("; ")}."
             val reply = if (saved) {
-                if (hi) "याद रख लिया: $fact।" else if (pinAlways) "Pinned to always-on memory: $fact." else "Saved to memory: $fact."
+                (if (hi) "याद रख लिया: $fact।" else if (pinAlways) "Pinned to always-on memory: $fact." else "Saved to memory: $fact.") + connected
             } else {
                 if (hi) "सुरक्षा कारणों से पासवर्ड या API की सेव नहीं करता।" else "For your security, I don't save passwords, OTPs, or keys in memory."
             }
             return ReflexResult(true, reply, "memory_save", fastSpeech = true)
         }
         FORGET_FACT_REGEX.matchEntire(raw)?.groupValues?.getOrNull(1)?.trim()?.let { q ->
-            val removed = ai.skydive.agent.core.PersonalMemory.forgetFactMatching(context, q)
+            val removed = ai.skydive.agent.core.PersonalMemory.forgetFactMatching(context, q) +
+                ai.skydive.agent.core.AzeMemory.forget(context, q)
             val reply = if (removed > 0) {
                 if (hi) "ठीक है, \"$q\" से जुड़ी याद हटा दी।" else "Removed \"$q\" from your memory."
             } else {

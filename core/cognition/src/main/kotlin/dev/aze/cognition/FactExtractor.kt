@@ -30,7 +30,7 @@ object FactExtractor {
 
     /** Knowledge is only stored when the user says they are teaching it. */
     private val teaching = Regex(
-        """^(?:please )?(?:remember|learn|yaad (?:rakho|rakhna)|sikho|seekho)(?: that| ki)?:? (.+)$""",
+        """^(?:please )?(?:remember|learn|yaad (?:rakho|rakhna)|याद रखना|sikho|seekho)(?: that| ki| कि)?:? (.+)$""",
         RegexOption.IGNORE_CASE,
     )
 
