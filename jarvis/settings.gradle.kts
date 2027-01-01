@@ -25,4 +25,6 @@ include(":app")
 
 // Aze's own brain, shared with the root project so there is one copy of the code.
 include(":core:types", ":core:model", ":core:memory", ":core:cognition")
+// Each needs its own directory: a child does not follow its parent when the parent moves.
 project(":core").projectDir = file("../core")
+listOf("types", "model", "memory", "cognition").forEach { project(":core:$it").projectDir = file("../core/$it") }
