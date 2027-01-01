@@ -158,7 +158,7 @@ fun DeepDiveEasyOnboardingScreen(
                 )
 
                 Text(
-                    text = "Welcome to Deepx",
+                    text = "Welcome to Aze",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -196,7 +196,7 @@ fun DeepDiveEasyOnboardingScreen(
                         )
 
                         Text(
-                            text = "How should Deepx talk with you?",
+                            text = "How should Aze talk with you?",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -386,7 +386,7 @@ fun DeepDiveEasyOnboardingScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = if (!micGranted) "Allow Microphone & Start" else "Start Talking to Deepx",
+                            text = if (!micGranted) "Allow Microphone & Start" else "Start Talking to Aze",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary

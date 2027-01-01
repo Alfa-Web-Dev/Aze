@@ -2931,7 +2931,7 @@ class SkydiveAccessibilityService : AccessibilityService() {
                 return ActionOutcome(
                     ok = false,
                     method = "PASSWORD_BLOCKED",
-                    detail = "Blocked: Skydive never types into password, PIN, or OTP fields.",
+                    detail = "Blocked: Aze never types into password, PIN, or OTP fields.",
                     epochId = currentEpoch()
                 )
             }
@@ -3047,7 +3047,7 @@ class SkydiveAccessibilityService : AccessibilityService() {
                 return ActionOutcome(
                     ok = false,
                     method = "PASSWORD_BLOCKED",
-                    detail = "Blocked: Skydive never pastes into password, PIN, or OTP fields.",
+                    detail = "Blocked: Aze never pastes into password, PIN, or OTP fields.",
                     epochId = currentEpoch()
                 )
             }
@@ -3797,7 +3797,7 @@ class SkydiveAccessibilityService : AccessibilityService() {
                 put("ok", false)
                 put("status", "paused")
                 put("running", false)
-                put("detail", "Deepx is paused — tap Resume to start auto-scrolling.")
+                put("detail", "Aze is paused — tap Resume to start auto-scrolling.")
             }
         }
         val cleanDir = direction.trim().lowercase(Locale.US)
