@@ -12,3 +12,7 @@ local.properties
 
 data.jsonl
 training/my_examples.jsonl
+
+jarvis/.gradle/
+jarvis/build/
+jarvis/app/build/
