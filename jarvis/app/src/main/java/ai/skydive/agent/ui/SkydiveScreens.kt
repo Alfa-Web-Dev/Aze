@@ -1799,12 +1799,13 @@ fun ConnectedHomeScreen(
         if (isInLiveCall) delay(240L)
         callCoversHome = isInLiveCall
     }
-    var activeTabName by rememberSaveable { mutableStateOf(HomeTab.VOICE.name) }
+    var activeTabName by rememberSaveable { mutableStateOf(HomeTab.CHAT.name) }
     val activeTab = HomeTab.valueOf(activeTabName)
     val activeHoloDossier by McpState.holoDossier.collectAsState()
     val adaptiveBrief = activeHoloDossier?.brief?.takeIf { it.presentable }
     var draftText by rememberSaveable { mutableStateOf("") }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var settingsStartPage by remember { mutableStateOf<String?>(null) }
     var showCharacterPicker by remember { mutableStateOf(false) }
     var showQuickToolsSheet by remember { mutableStateOf(false) }
     var showMacrosSheet by remember { mutableStateOf(false) }
@@ -1823,284 +1824,128 @@ fun ConnectedHomeScreen(
         if (displayedLesson != null && !isInLiveCall) activeTabName = HomeTab.CHAT.name
     }
 
-    val voiceHintChips = remember {
-        listOf("Who is Elon Musk?", "Open YouTube", "Hi Deepx!")
-    }
-    val chatStarterChips = remember {
-        listOf("Who is Elon Musk?", "Explain black holes", "Hi Deepx!")
-    }
-
     val isDarkStudio = MaterialTheme.colorScheme.background.luminance() < 0.45f
-    LiquidAuroraStudioBackdrop(
-        modifier = Modifier.fillMaxSize(),
-        darkMode = isDarkStudio
-    ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-    ) {
-        // Liquid Glass Studio top bar: frosted Assistant | Chat pill + Quick Tools + status jewel + Settings
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            LiquidGlassSurface(
-                shape = RoundedCornerShape(999.dp),
-                shadowElevation = 6.dp,
-                darkMode = isDarkStudio
-            ) {
-                Row(
-                    modifier = Modifier.padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    listOf(
-                        HomeTab.VOICE to "Assistant",
-                        HomeTab.CHAT to "Chat"
-                    ).forEach { (tab, label) ->
-                        val selected = activeTab == tab
-                        val tabBg by animateColorAsState(
-                            targetValue = if (selected) {
-                                if (isDarkStudio) Color.White.copy(alpha = 0.14f) else Color.White
-                            } else {
-                                Color.Transparent
-                            },
-                            label = "tab_bg"
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = tabBg,
-                            shadowElevation = if (selected && !isDarkStudio) 2.dp else 0.dp,
-                            modifier = Modifier.pressBounce {
-                                if (tab != HomeTab.VOICE && activeTab == HomeTab.VOICE) {
-                                    onLeaveVoiceTab()
-                                }
-                                activeTabName = tab.name
-                            }
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val jewelColor = if (brainLive && serverRunning) Color(0xFF259969) else Color(0xFFCA5858)
-                LiquidGlassSurface(
-                    shape = CircleShape,
-                    shadowElevation = 4.dp,
-                    darkMode = isDarkStudio,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .pressBounce { showQuickToolsSheet = true }
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            imageVector = Icons.Rounded.GridView,
-                            contentDescription = "Quick Tools",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-
-                Box(contentAlignment = Alignment.TopEnd) {
-                    LiquidGlassSurface(
-                        shape = CircleShape,
-                        shadowElevation = 4.dp,
-                        darkMode = isDarkStudio,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .pressBounce { showSettingsSheet = true }
-                    ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Settings",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(2.dp)
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(if (isDarkStudio) Color(0xFF070A12) else Color.White)
-                            .padding(1.5.dp)
-                            .clip(CircleShape)
-                            .background(jewelColor)
-                    )
-                }
-            }
+    var pendingAiAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun runWithAiConsent(action: () -> Unit) {
+        if (AgentPrefs.isAiConsentAccepted(context)) {
+            action()
+        } else {
+            pendingAiAction = action
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        if (availableUpdate != null && !isInLiveCall) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SystemUpdate,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Update ${availableUpdate.versionTag} available",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        if (availableUpdate.summary.isNotBlank()) {
-                            Text(
-                                text = availableUpdate.summary,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.pressBounce { onDownloadUpdate(availableUpdate) }
-                    ) {
-                        Text(
-                            text = "Update",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { onDismissUpdate(availableUpdate) },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Dismiss update",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        if (adaptiveBrief == null && !isInLiveCall) TaskProgress()
-        var pendingAiAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-        fun runWithAiConsent(action: () -> Unit) {
-            if (AgentPrefs.isAiConsentAccepted(context)) {
-                action()
-            } else {
-                pendingAiAction = action
-            }
-        }
-        pendingAiAction?.let { pending ->
-            AiPrivacyConsentDialog(
-                onAccept = {
-                    AgentPrefs.setAiConsentAccepted(context, true)
-                    val go = pending
-                    pendingAiAction = null
-                    go()
-                },
-                onDismiss = { pendingAiAction = null }
-            )
-        }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            AnimatedContent(
-                targetState = activeTab,
-                transitionSpec = {
-                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))) togetherWith
-                        (fadeOut(tween(150)) + scaleOut(targetScale = 0.985f, animationSpec = tween(150)))
-                },
-                label = "home_tab_switch"
-            ) { tab ->
-            when (tab) {
-                HomeTab.VOICE -> if (adaptiveBrief != null && !isInLiveCall) {
-                    ai.skydive.agent.overlay.BriefingPanel(adaptiveBrief,isDarkStudio,Modifier.fillMaxSize())
-                } else if (!callCoversHome || !isInLiveCall) LivingVoiceOrbPanel(
-                    orbState = orbState,
-                    caption = caption,
-                    brainLive = brainLive,
-                    agentConnected = agentConnected,
-                    isPaused = mode == AgentMode.PAUSE,
-                    motionEnabled = !isInLiveCall && !showSettingsSheet && !showCharacterPicker &&
-                        !showQuickToolsSheet && !showMacrosSheet && !showAutomationStudioSheet &&
-                        !showSpeakerPicker && pendingAiAction == null,
-                    agentMode = mode,
-                    characterId = characterId,
-                    activity = activity,
-                    onToggleOrb = { runWithAiConsent(onStartLiveCall) },
-                    onInterrupt = onInterruptLiveCall,
-                    onStopSession = onEndLiveCall,
-                    onQuickChip = { chip -> runWithAiConsent { onQuickVoiceChip(chip) } },
-                    onQuickScreenOcr = onQuickScreenOcr,
-                    onOpenQuickTools = { showQuickToolsSheet = true },
-                    onOpenMacros = { showMacrosSheet = true },
-                    onOpenSettings = { showSettingsSheet = true },
-                    onSelectCharacter = onSelectCharacter
-                )
-
-                HomeTab.CHAT -> DirectChatPanel(
-                    messages = chatMessages,
-                    quickChips = chatStarterChips,
-                    draftText = draftText,
-                    isThinking = orbState == VoiceOrbState.THINKING,
-                    onDraftChange = { draftText = it },
-                    onClearChat = onClearChat,
-                    onReadAloud = { text -> onTestCartesiaVoice(text) },
-                    onSend = { msg ->
-                        if (msg.isNotBlank()) {
-                            val trimmed = msg.trim()
-                            runWithAiConsent {
-                                onSendChatMessage(trimmed)
-                                draftText = ""
-                            }
-                        }
-                    }
-                )
-
-                HomeTab.MACROS -> MacroStudioPanel(
-                    macros = macros,
-                    onRunMacro = onRunMacro,
-                    onSaveMacro = onSaveMacro,
-                    onDeleteMacro = onDeleteMacro
-                )
-            }
+    }
+    pendingAiAction?.let { pending ->
+        AiPrivacyConsentDialog(
+            onAccept = {
+                AgentPrefs.setAiConsentAccepted(context, true)
+                pendingAiAction = null
+                pending()
+            },
+            onDismiss = { pendingAiAction = null }
+        )
+    }
+    fun send(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isNotEmpty()) {
+            runWithAiConsent {
+                onSendChatMessage(trimmed)
+                draftText = ""
             }
         }
     }
+
+    AzeTheme {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        AzeHome(
+            tab = activeTab,
+            messages = chatMessages,
+            isThinking = orbState == VoiceOrbState.THINKING,
+            draft = draftText,
+            onDraftChange = { draftText = it },
+            onSend = ::send,
+            onNewChat = onClearChat,
+            onLiveCall = { runWithAiConsent(onStartLiveCall) },
+            onReadAloud = onTestCartesiaVoice,
+            onShowChat = {
+                if (activeTab == HomeTab.VOICE) onLeaveVoiceTab()
+                activeTabName = HomeTab.CHAT.name
+            },
+            onShowVoice = { activeTabName = HomeTab.VOICE.name },
+            onPhoneTools = { showQuickToolsSheet = true },
+            onRoutines = { showMacrosSheet = true },
+            onAutomation = { showAutomationStudioSheet = true },
+            onCharacters = { showCharacterPicker = true },
+            onSettings = { page ->
+                settingsStartPage = page
+                showSettingsSheet = true
+            },
+            onScreenOcr = onQuickScreenOcr,
+            onToggleFlashlight = onToggleFlashlight
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                if (adaptiveBrief == null && !isInLiveCall) TaskProgress()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when (activeTab) {
+                        HomeTab.VOICE -> if (adaptiveBrief != null && !isInLiveCall) {
+                            ai.skydive.agent.overlay.BriefingPanel(adaptiveBrief, isDarkStudio, Modifier.fillMaxSize())
+                        } else if (!callCoversHome || !isInLiveCall) LivingVoiceOrbPanel(
+                            orbState = orbState,
+                            caption = caption,
+                            brainLive = brainLive,
+                            agentConnected = agentConnected,
+                            isPaused = mode == AgentMode.PAUSE,
+                            motionEnabled = !isInLiveCall && !showSettingsSheet && !showCharacterPicker &&
+                                !showQuickToolsSheet && !showMacrosSheet && !showAutomationStudioSheet &&
+                                !showSpeakerPicker && pendingAiAction == null,
+                            agentMode = mode,
+                            characterId = characterId,
+                            activity = activity,
+                            onToggleOrb = { runWithAiConsent(onStartLiveCall) },
+                            onInterrupt = onInterruptLiveCall,
+                            onStopSession = onEndLiveCall,
+                            onQuickChip = { chip -> runWithAiConsent { onQuickVoiceChip(chip) } },
+                            onQuickScreenOcr = onQuickScreenOcr,
+                            onOpenQuickTools = { showQuickToolsSheet = true },
+                            onOpenMacros = { showMacrosSheet = true },
+                            onOpenSettings = {
+                                settingsStartPage = null
+                                showSettingsSheet = true
+                            },
+                            onSelectCharacter = onSelectCharacter
+                        )
+                        HomeTab.MACROS -> MacroStudioPanel(
+                            macros = macros,
+                            onRunMacro = onRunMacro,
+                            onSaveMacro = onSaveMacro,
+                            onDeleteMacro = onDeleteMacro
+                        )
+                        HomeTab.CHAT -> Unit
+                    }
+                }
+            }
+        }
+
+        // Lessons and research briefings take over the chat with their own full panel.
+        val lessonOrBriefing = displayedLesson != null || adaptiveBrief != null
+        if (activeTab == HomeTab.CHAT && lessonOrBriefing && !isInLiveCall) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 12.dp)) {
+                    TextButton(onClick = {
+                        ai.skydive.agent.education.VisualLessonState.dismiss()
+                        McpState.clearHoloDossier()
+                    }) { Text("Close") }
+                    DirectChatPanel(
+                        messages = chatMessages,
+                        quickChips = emptyList(),
+                        draftText = draftText,
+                        isThinking = orbState == VoiceOrbState.THINKING,
+                        onDraftChange = { draftText = it },
+                        onClearChat = onClearChat,
+                        onReadAloud = onTestCartesiaVoice,
+                        onSend = ::send
+                    )
+                }
+            }
+        }
 
     // In-App Transparent Holographic Glassmorph HUD Overlay — strictly shown ONLY while app is in foreground
     // so it never doubles up with OverlayService's system-wide window during screenshots/shade/app switch!
@@ -2132,39 +1977,27 @@ fun ConnectedHomeScreen(
         }
     }
     } // end root Box
+    }
 
     // Compose only the selected section. Opening Settings must not load every model and history panel.
     if (showSettingsSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        var page by remember { mutableStateOf<PrefPage?>(null) }
+        var page by remember { mutableStateOf(PrefPage.entries.firstOrNull { it.name == settingsStartPage }) }
         var query by remember { mutableStateOf("") }
         val indexScroll = rememberScrollState()
         val sectionScroll = androidx.compose.runtime.key(page) { rememberScrollState() }
         val settingsScroll = if (page == null) indexScroll else sectionScroll
         val status = mcpLabel(serverRunning, brainLive, agentConnected, lastServerError)
-        ModalBottomSheet(
-            onDismissRequest = { showSettingsSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface
+        LaunchedEffect(query) { indexScroll.scrollTo(0) }
+        AzeTheme {
+        AzePage(
+            title = page?.title ?: "Settings",
+            onBack = { if (page != null) page = null else showSettingsSheet = false },
+            onInfo = { page = PrefPage.GUIDE },
+            bottom = { if (page == null) SearchSettingsField(query) { query = it } }
         ) {
-            androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (page != null) {
-                    IconButton(onClick = { page = null }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to settings")
-                    }
-                }
-                Text(page?.title ?: "Settings", modifier = Modifier.weight(1f).padding(start = 8.dp),
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = { showSettingsSheet = false }) {
-                    Icon(Icons.Rounded.Close, "Close settings")
-                }
-            }
-            if (page == null) SearchSettingsField(query) { query = it }
-            LaunchedEffect(query) { indexScroll.scrollTo(0) }
             Column(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(settingsScroll)
-                    .padding(horizontal = 18.dp, vertical = 10.dp).navigationBarsPadding().imePadding(),
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(settingsScroll)
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (page == null) SettingsIndex(query, { query = it }, status) { page = it }
@@ -4448,6 +4281,7 @@ fun ConnectedHomeScreen(
                 Spacer(Modifier.height(24.dp))
             }
         }
+        }
     }
 
     // Auto-opened Gemini Voice Picker Sheet after pasting a Google AI Studio API key
@@ -4602,7 +4436,7 @@ fun ConnectedHomeScreen(
 }
 
 @Composable
-private fun SystemPickerActions() {
+internal fun SystemPickerActions() {
     val context = LocalContext.current
     fun notice(message: String) {
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
@@ -4883,7 +4717,7 @@ private fun QuickToolsBottomSheet(
 }
 
 @Composable
-private fun MemoryToastPill(
+internal fun MemoryToastPill(
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -5817,7 +5651,7 @@ private fun AnimatedLiveCaptionCard(
 }
 
 @Composable
-private fun RichExplanationBubbleCard(
+internal fun RichExplanationBubbleCard(
     card: RichExplanationCard,
     onReadAloud: (String) -> Unit = {}
 ) {
@@ -6277,7 +6111,7 @@ private fun AssistantThinkingBubble() {
 }
 
 @Composable
-private fun DirectChatPanel(
+internal fun DirectChatPanel(
     messages: List<ChatTimelineItem>,
     quickChips: List<String>,
     draftText: String,

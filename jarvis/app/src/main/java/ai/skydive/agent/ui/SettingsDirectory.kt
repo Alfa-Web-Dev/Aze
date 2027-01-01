@@ -114,29 +114,33 @@ internal fun SettingsIndex(query:String, change:(String)->Unit, status:String, o
         return
     }
     val focus = LocalFocusManager.current
-    pages.groupBy { it.group }.forEach { (group, entries) ->
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(group, style = MaterialTheme.typography.labelLarge, color = colors.primary,
-                modifier = Modifier.padding(start = 4.dp))
-            Surface(shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerLow) {
-                Column {
-                    entries.forEachIndexed { i, page ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp),
-                            color = colors.outlineVariant.copy(alpha = .45f))
-                        Row(Modifier.fillMaxWidth().clickable {
-                            focus.clearFocus()
-                            open(page)
-                        }.padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(page.icon, null, Modifier.size(22.dp), tint = colors.primary)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(page.title, style = MaterialTheme.typography.titleSmall)
-                                Text(if (page == PrefPage.MCP) "Optional desktop connection · $status" else page.hint,
-                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    // Flat grouped cards: icon, name, chevron. Descriptions show only while searching.
+    val order = listOf("Personalize", "Phone & privacy", "Voice & AI", "Connections", "More", "Personal", "Help")
+    val groups = pages.groupBy { it.group }.entries.let { entries ->
+        if (query.isBlank()) entries.sortedBy { order.indexOf(it.key) } else entries.toList()
+    }
+    groups.forEach { (_, entries) ->
+        Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainerLow) {
+            Column {
+                entries.forEach { page ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        focus.clearFocus()
+                        open(page)
+                    }.padding(horizontal = 18.dp, vertical = 17.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Icon(page.icon, null, Modifier.size(23.dp), tint = colors.onSurface)
+                        Column(Modifier.weight(1f)) {
+                            Text(page.title, style = MaterialTheme.typography.bodyLarge)
+                            val detail = when {
+                                page == PrefPage.MCP -> status
+                                query.isNotBlank() -> page.hint
+                                else -> null
                             }
-                            Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant)
                         }
+                        Icon(Icons.Rounded.ChevronRight, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
                     }
                 }
             }
