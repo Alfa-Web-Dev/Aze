@@ -245,7 +245,6 @@ class OverlayService : Service() {
                 updatePillAppearance(mode)
             }
         }
-        }
         observeJobs += scope.launch {
             McpState.reelsAutoScrollRunning.collectLatest { running ->
                 drawerReelsChip?.text = if (running) "Stop" else "Reels"

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -284,6 +286,20 @@ class MainActivity : ComponentActivity() {
                 val autoRevision by McpState.automationRevision.collectAsState()
                 LaunchedEffect(isInLiveCall, pipMuted, isInPip, autoRevision) { syncPipAutoEnter(isInLiveCall) }
                 LaunchedEffect(isInLiveCall) { if (isInLiveCall) showCall = true }
+
+                val agentConnected by McpState.agentConnected.collectAsState()
+                LaunchedEffect(agentConnected) {
+                    if (agentConnected) AgentPrefs.setMcpPairedOnce(applicationContext, true)
+                }
+
+                // Keep the status bar readable when the app theme differs from the phone's.
+                val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+                SideEffect {
+                    androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = light
+                        isAppearanceLightNavigationBars = light
+                    }
+                }
 
                 var permissions by remember { mutableStateOf(PermissionChecker.checkAll(applicationContext)) }
                 var userStoppedMcp by rememberSaveable { mutableStateOf(false) }
