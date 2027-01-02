@@ -29,7 +29,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import ai.skydive.agent.R
-import ai.skydive.agent.ui.WingedVisorPaletteSpec
 
 // Legacy semantic tokens kept public for status badges & controls
 val SoftGreen = Color(0xFF0F766E)

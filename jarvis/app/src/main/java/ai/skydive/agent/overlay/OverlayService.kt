@@ -108,7 +108,6 @@ class OverlayService : Service() {
     private var drawerPauseChip: TextView? = null
     private var drawerReelsChip: TextView? = null
     private var drawerScrollChip: TextView? = null
-    private var drawerCharChip: TextView? = null
     private var pillParams: WindowManager.LayoutParams? = null
     private var layersAttached = false
     private var drawerExpanded = false
@@ -246,12 +245,6 @@ class OverlayService : Service() {
                 updatePillAppearance(mode)
             }
         }
-        observeJobs += scope.launch {
-            McpState.jarvisCharacter.collectLatest { charId ->
-                jarvisRobotView?.setCharacter(charId)
-                val label = AgentPrefs.JARVIS_CHARACTERS.firstOrNull { it.first == charId }?.second ?: "AURA 3D"
-                drawerCharChip?.text = label
-            }
         }
         observeJobs += scope.launch {
             McpState.reelsAutoScrollRunning.collectLatest { running ->
@@ -653,61 +646,6 @@ class OverlayService : Service() {
             addView(quitChip)
         }
 
-        fun cycleCharacter(delta: Int) {
-            val list = AgentPrefs.JARVIS_CHARACTERS
-            if (list.isEmpty()) return
-            val cur = AgentPrefs.getJarvisCharacter(applicationContext)
-            val idx = list.indexOfFirst { it.first == cur }.coerceAtLeast(0)
-            val next = list[(idx + delta + list.size) % list.size]
-            AgentPrefs.setJarvisCharacter(applicationContext, next.first)
-            McpState.setJarvisCharacter(next.first)
-            drawerCharChip?.text = next.second
-            jarvisRobotView?.switchCharacterSmooth(next.first, next.second)
-        }
-
-        val prevCharBtn = makeActionChip("‹", "#9CCDEA") { cycleCharacter(-1) }.apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setPadding(dpToPx(12f).toInt(), dpToPx(2f).toInt(), dpToPx(10f).toInt(), dpToPx(2f).toInt())
-        }
-        val charNameLabel = TextView(this).apply {
-            val cur = AgentPrefs.JARVIS_CHARACTERS.firstOrNull { it.first == McpState.jarvisCharacter.value }?.second ?: "AURA 3D"
-            text = cur
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(Color.parseColor("#E0F2FE"))
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            gravity = Gravity.CENTER
-            minWidth = dpToPx(86f).toInt()
-            setPadding(dpToPx(4f).toInt(), dpToPx(4f).toInt(), dpToPx(4f).toInt(), dpToPx(4f).toInt())
-            setOnClickListener {
-                cycleCharacter(1)
-            }
-        }
-        val nextCharBtn = makeActionChip("›", "#9CCDEA") { cycleCharacter(1) }.apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setPadding(dpToPx(10f).toInt(), dpToPx(2f).toInt(), dpToPx(12f).toInt(), dpToPx(2f).toInt())
-        }
-        // Keep drawer open when tapping prev/next arrows so user can browse smoothly!
-        prevCharBtn.setOnClickListener { cycleCharacter(-1) }
-        nextCharBtn.setOnClickListener { cycleCharacter(1) }
-
-        val charRow = makeRow().apply {
-            gravity = Gravity.CENTER
-            addView(prevCharBtn)
-            addView(charNameLabel)
-            addView(nextCharBtn)
-        }
-        val hRuleTop = View(this).apply {
-            setBackgroundColor(Color.parseColor("#26BAE6FD"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dpToPx(1f).toInt().coerceAtLeast(1)
-            ).apply {
-                setMargins(dpToPx(4f).toInt(), dpToPx(2f).toInt(), dpToPx(4f).toInt(), dpToPx(2f).toInt())
-            }
-        }
-
-        drawer.addView(charRow)
-        drawer.addView(hRuleTop)
         drawer.addView(topRow)
         drawer.addView(hRule)
         drawer.addView(bottomRow)
@@ -857,7 +795,6 @@ class OverlayService : Service() {
         drawerPauseChip = pauseChip
         drawerReelsChip = reelsChip
         drawerScrollChip = scrollChip
-        drawerCharChip = charNameLabel
         pillParams = layer2Params
         layersAttached = true
         attachStatus(robotView, wm, overlayType)

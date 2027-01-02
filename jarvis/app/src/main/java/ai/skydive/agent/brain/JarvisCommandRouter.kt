@@ -173,6 +173,23 @@ object JarvisCommandRouter {
             emitReply(trimmed, reply, source, fastSpeech = true, callbacks = callbacks)
             return
         }
+        InstantReplies.reply(trimmed)?.let {
+            callbacks.onBargeIn()
+            emitReply(trimmed, it, source, true, callbacks)
+            return
+        }
+        if (ai.skydive.agent.connectors.ConnectorAgent.wants(context, trimmed)) {
+            callbacks.onBargeIn()
+            McpState.setCaption("Working with your connections")
+            McpState.recordLocalExchange(trimmed, "", source = source)
+            McpState.setOrbState(VoiceOrbState.THINKING)
+            val answer = ai.skydive.agent.connectors.ConnectorAgent.run(context, trimmed)
+            lastAssistantReply = answer
+            McpState.recordLocalExchange("", answer, source = source)
+            McpState.setCaption(answer.take(160))
+            if (callbacks.speakReply) callbacks.onSpeak(answer.take(400), false) else McpState.setOrbState(VoiceOrbState.IDLE)
+            return
+        }
         AzeWebSearch.serverCommand(context, rawText)?.let {
             emitReply(trimmed, it, source, true, callbacks)
             return
